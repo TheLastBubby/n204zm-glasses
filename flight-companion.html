@@ -135,6 +135,7 @@
   .card .d b { color: #fff; }
   .warn { color: #fbbf24; font-weight: 800; }
   .bad { color: #f87171; font-weight: 800; }
+  .mx-updated { font-size: 28px; color: #7e93a8; text-align: center; padding: 6px 4px 2px; }
 
   /* Log helper */
   .field {
@@ -508,7 +509,21 @@
   paintLaps(); paintTimer();
   setInterval(function () { if (current() === "timer") paintTimer(); }, 250);
 
-  /* ---------- Maintenance ---------- */
+  /* ---------- Maintenance ----------
+     Data lives in maintenance.json next to this page (same directory),
+     fetched fresh on every load so updates only require editing that
+     one small file. If the fetch fails, the baked-in defaults below
+     (kept identical to maintenance.json) are shown instead. */
+  var MX_DEFAULTS = {
+    updated: "2026-12-18",
+    hobbs: 1305.4,
+    hundredHour: { dueHobbs: 1310.6, lastDoneHobbs: 1210.6 },
+    transponder: { lastDone: "2026-12-18", nextDue: "2028-12-31" },
+    pitotStatic: { lastDone: "2026-12-18", nextDue: "2028-12-31" },
+    oil: { filter: "Rotax 825016", quantity: "~3 L", note: "Change with 100-hour" },
+    sparkPlugs: "NGK DCPR7E only (never DCPR8E on the 80 hp 912 UL)",
+    notes: ""
+  };
   function daysUntil(iso) {
     var now = new Date(); now.setHours(0, 0, 0, 0);
     var due = new Date(iso + "T00:00:00");
@@ -516,42 +531,119 @@
   }
   function dueLine(iso) {
     var d = daysUntil(iso);
-    if (d < 0) return '<span class="bad">OVERDUE by ' + Math.abs(d) + (Math.abs(d) === 1 ? " day" : " days") + '</span>';
+    if (isNaN(d)) return "";
+    if (d < 0) return '<span class="bad">OVERDUE by ' + Math.abs(d).toLocaleString("en-US") + (Math.abs(d) === 1 ? " day" : " days") + '</span>';
     if (d === 0) return '<span class="bad">Due TODAY</span>';
     var cls = d <= 7 ? "bad" : (d <= 14 ? "warn" : "");
-    var txt = d + (d === 1 ? " day" : " days") + " remaining";
+    var txt = d.toLocaleString("en-US") + (d === 1 ? " day" : " days") + " remaining";
     return cls ? '<span class="' + cls + '">' + txt + '</span>' : txt;
   }
   function dotClass(iso) {
     var d = daysUntil(iso);
     return d <= 7 ? "red" : (d <= 14 ? "amber" : "");
   }
-  (function buildMaintenance() {
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if (!m) return String(iso || "");
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return months[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1];
+  }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function num(v, fallback) {
+    var n = typeof v === "number" ? v : parseFloat(v);
+    return isFinite(n) ? n : fallback;
+  }
+  function mergeMx(base, data) {
+    if (!data || typeof data !== "object") return base;
+    var out = JSON.parse(JSON.stringify(base));
+    ["updated", "sparkPlugs", "notes"].forEach(function (k) {
+      if (typeof data[k] === "string") out[k] = data[k];
+    });
+    out.hobbs = num(data.hobbs, out.hobbs);
+    ["hundredHour", "transponder", "pitotStatic", "oil"].forEach(function (k) {
+      if (data[k] && typeof data[k] === "object") {
+        for (var f in out[k]) {
+          if (typeof out[k][f] === "number") out[k][f] = num(data[k][f], out[k][f]);
+          else if (typeof data[k][f] === "string") out[k][f] = data[k][f];
+        }
+      }
+    });
+    return out;
+  }
+  function checkCard(title, reg, item) {
+    return { dot: dotClass(item.nextDue), t: title,
+      d: reg + "<br>Done <b>" + esc(fmtDate(item.lastDone)) + "</b>" +
+         "<br>Next due <b>" + esc(fmtDate(item.nextDue)) + "</b>" +
+         "<br>" + dueLine(item.nextDue) };
+  }
+  function renderMaintenance(mx) {
+    var remaining = Math.round((mx.hundredHour.dueHobbs - mx.hobbs) * 10) / 10;
+    var remLine, remDot;
+    if (remaining < 0) {
+      remLine = '<span class="bad">OVERDUE by ' + Math.abs(remaining).toFixed(1) + " hours</span>";
+      remDot = "red";
+    } else if (remaining === 0) {
+      remLine = '<span class="bad">Due now</span>';
+      remDot = "red";
+    } else if (remaining <= 2.0) {
+      remLine = '<span class="warn">' + remaining.toFixed(1) + " hours remaining</span>";
+      remDot = "amber";
+    } else {
+      remLine = remaining.toFixed(1) + " hours remaining";
+      remDot = "";
+    }
+    var oilLines = "Filter <b>" + esc(mx.oil.filter) + "</b><br>" + esc(mx.oil.quantity) + " oil";
+    if (mx.oil.note) oilLines += "<br>" + esc(mx.oil.note);
     var cards = [
-      { dot: "amber", t: "100-Hour Inspection",
-        d: "Due at Hobbs <b>1310.6</b><br>Hobbs 1305.4 on Dec 15, 2026<br><span class=\"warn\">5.2 hours remaining</span>" },
-      { dot: dotClass("2026-12-31"), t: "Transponder Check",
-        d: "14 CFR 91.413<br>Due <b>Dec 31, 2026</b><br>" + dueLine("2026-12-31") },
-      { dot: dotClass("2026-12-31"), t: "Pitot / Static Check",
-        d: "14 CFR 91.411<br>Due <b>Dec 31, 2026</b><br>" + dueLine("2026-12-31") },
-      { dot: "", t: "Oil Change Kit",
-        d: "Rotax filter <b>825016</b><br>~3 L oil" },
-      { dot: "", t: "Spark Plugs",
-        d: "<b>NGK DCPR7E only</b><br><span class=\"bad\">Never DCPR8E</span>" }
+      { dot: "", t: "Current Hobbs",
+        d: "<b>" + mx.hobbs.toFixed(1) + "</b>" },
+      { dot: remDot, t: "100-Hour Inspection",
+        d: "Due at Hobbs <b>" + mx.hundredHour.dueHobbs.toFixed(1) + "</b>" +
+           "<br>Last done " + mx.hundredHour.lastDoneHobbs.toFixed(1) +
+           "<br>" + remLine },
+      checkCard("Transponder Check", "14 CFR 91.413", mx.transponder),
+      checkCard("Pitot / Static Check", "14 CFR 91.411", mx.pitotStatic),
+      { dot: "", t: "Oil Change", d: oilLines },
+      { dot: "", t: "Spark Plugs", d: esc(mx.sparkPlugs) }
     ];
+    if (mx.notes) cards.push({ dot: "amber", t: "Notes", d: esc(mx.notes) });
     var list = $("mx-list");
+    list.innerHTML = "";
     cards.forEach(function (c) {
       var b = document.createElement("button");
       b.className = "card";
       b.innerHTML = '<div class="t"><span class="dot ' + c.dot + '"></span><span></span></div><div class="d">' + c.d + "</div>";
       b.querySelector(".t span:last-child").textContent = c.t;
       b.addEventListener("click", function () {
-        focusIdx.maintenance = Array.prototype.indexOf.call(list.children, b);
+        focusIdx.maintenance = Array.prototype.indexOf.call(
+          list.querySelectorAll(".card"), b);
         paintFocus();
       });
       list.appendChild(b);
     });
-  })();
+    if (mx.updated) {
+      var u = document.createElement("div");
+      u.className = "mx-updated";
+      u.textContent = "Updated " + fmtDate(mx.updated);
+      list.appendChild(u);
+    }
+    if (current() === "maintenance") paintFocus();
+  }
+  renderMaintenance(MX_DEFAULTS);
+  if (window.fetch) {
+    fetch("maintenance.json?v=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("maintenance.json " + r.status);
+        return r.json();
+      })
+      .then(function (data) { renderMaintenance(mergeMx(MX_DEFAULTS, data)); })
+      .catch(function () { /* missing/unreadable: baked-in defaults stay */ });
+  }
 
   /* ---------- Log helper ---------- */
   var logState = store("n204zm-log") || { start: 1305.4, end: 1305.4, entries: [] };
