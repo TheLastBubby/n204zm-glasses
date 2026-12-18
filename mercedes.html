@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Mercedes Spec Finder</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  :root{
+    --bg:#000; --panel:#14171b; --panel2:#1d2127; --line:#333a44;
+    --text:#f4f6f8; --dim:#aeb8c2; --accent:#35c4f3; --amg:#ff4b4b;
+    --eq:#4da3ff; --win:#123d22; --win-text:#5eeaa0; --star:#ffc83d;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:19px; line-height:1.35;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:1080px;margin:0 auto;padding:16px 16px 40px}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+  .hidden{display:none!important}
+
+  h1{font-size:30px;margin:4px 0 2px;letter-spacing:.2px}
+  .sub{color:var(--dim);font-size:17px;margin:0 0 14px}
+
+  .top-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:14px}
+  .big-btn{
+    min-height:60px;border:2px solid var(--line);border-radius:14px;background:var(--panel2);
+    font-size:21px;font-weight:700;padding:12px;
+  }
+  .big-btn:active{background:#2a3038}
+
+  .search-row{display:flex;gap:10px;margin-bottom:10px}
+  #search,#picker-search{
+    flex:1;min-width:0;min-height:58px;border:2px solid var(--line);border-radius:14px;
+    background:var(--panel);padding:10px 16px;font-size:21px;
+  }
+  #search::placeholder,#picker-search::placeholder{color:#7d8894}
+  .kbd-btn{min-height:58px;min-width:64px;border:2px solid var(--line);border-radius:14px;background:var(--panel2);font-size:20px;font-weight:700;padding:8px 14px}
+  #keyboard{display:none;margin-bottom:12px}
+  #keyboard.open{display:block}
+  .keys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+  .key{min-height:54px;border:2px solid var(--line);border-radius:10px;background:var(--panel);font-size:21px;font-weight:700}
+  .key.wide{grid-column:span 2}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .chip{
+    min-height:50px;border:2px solid var(--line);border-radius:999px;background:var(--panel);
+    padding:8px 18px;font-size:18px;font-weight:700;
+  }
+  .chip[aria-pressed="true"]{background:var(--text);color:#000;border-color:var(--text)}
+  .sort-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+  .sort-label{color:var(--dim);font-weight:700;font-size:17px}
+  .chip.small{min-height:46px;font-size:16px;padding:6px 14px}
+  #count{color:var(--dim);font-size:17px;margin:8px 0 12px}
+
+  .class-head{
+    width:100%;text-align:left;background:var(--panel2);color:var(--text);
+    font-size:24px;font-weight:800;margin:12px 0 10px;padding:16px 18px;min-height:64px;
+    border:2px solid var(--line);border-radius:16px;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+  }
+  .class-head span{color:var(--dim);font-size:16px;font-weight:600;white-space:nowrap}
+  .list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+  @media(min-width:760px){.list{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+  .row{display:flex;gap:8px;min-width:0}
+  .model-btn{
+    flex:1;min-width:0;overflow:hidden;text-align:left;border:2px solid var(--line);border-radius:16px;
+    background:var(--panel);padding:14px 16px;min-height:92px;
+  }
+  .model-btn:active{background:var(--panel2)}
+  .model-name{font-size:24px;font-weight:800;line-height:1.15;overflow-wrap:break-word}
+  .model-meta{color:var(--dim);font-size:16px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .model-specs{font-size:20px;font-weight:700;margin-top:6px}
+  .model-specs .hp{color:#fff}
+  .model-specs .tq{color:var(--accent)}
+  .badge{
+    display:inline-block;font-size:13px;font-weight:800;letter-spacing:.6px;vertical-align:3px;
+    border-radius:6px;padding:2px 7px;margin-left:8px;background:#3a1414;color:#ff8a8a;
+  }
+  .badge.eq{background:#12283f;color:#8fc2ff}
+  .badge.phev{background:#12312a;color:#6fe3c1}
+  .star-btn{
+    width:60px;min-height:92px;border:2px solid var(--line);border-radius:16px;background:var(--panel);
+    font-size:28px;color:#5c6672;
+  }
+  .star-btn.on{color:var(--star);border-color:#6b5516}
+  .empty{border:2px dashed var(--line);border-radius:16px;padding:28px 20px;text-align:center;color:var(--dim);font-size:19px}
+
+  .back-btn{
+    min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--panel2);
+    font-size:20px;font-weight:700;padding:10px 20px;margin-bottom:16px;
+  }
+  .detail-name{font-size:clamp(34px,7vw,52px);font-weight:800;line-height:1.05;margin:0}
+  .detail-meta{color:var(--dim);font-size:19px;margin:8px 0 18px}
+  .hero-specs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+  .hero{
+    border:2px solid var(--line);border-radius:20px;background:var(--panel);
+    padding:18px 10px;text-align:center;
+  }
+  .hero .num{font-size:clamp(56px,14vw,92px);font-weight:800;line-height:1}
+  .hero .unit{font-size:16px;font-weight:700;color:var(--dim);letter-spacing:.5px;margin-top:6px;white-space:nowrap}
+  .hero.torque .num{color:var(--accent)}
+  .hero-note{text-align:center;color:var(--dim);font-size:16px;margin:-2px 0 14px}
+  .spec-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+  @media(max-width:520px){.spec-grid{grid-template-columns:1fr}}
+  .spec{border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:13px 16px}
+  .spec .k{color:var(--dim);font-size:15px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+  .spec .v{font-size:22px;font-weight:700;margin-top:2px}
+  .talk{
+    border:2px solid #14506b;border-radius:16px;background:#081a24;padding:16px 18px;
+    font-size:21px;margin-bottom:16px;
+  }
+  .talk .k{color:var(--accent);font-size:15px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px}
+  .detail-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+
+  .slot{
+    width:100%;text-align:left;border:2px dashed var(--line);border-radius:16px;background:var(--panel);
+    padding:16px;min-height:84px;margin-bottom:10px;
+  }
+  .slot .k{color:var(--dim);font-size:15px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+  .slot .v{font-size:26px;font-weight:800;margin-top:2px}
+  table.compare{width:100%;border-collapse:collapse;margin-top:14px;font-size:19px;table-layout:fixed}
+  table.compare th,table.compare td{border:2px solid var(--line);padding:12px;text-align:left;vertical-align:top}
+  table.compare th{background:var(--panel2);font-size:20px}
+  table.compare td.k{color:var(--dim);font-weight:800;font-size:14px;letter-spacing:.4px;text-transform:uppercase;overflow-wrap:break-word}
+  table.compare td.win{background:var(--win);color:var(--win-text);font-weight:800}
+  table.compare .big{font-size:clamp(22px,6vw,30px);font-weight:800;white-space:nowrap}
+
+  .step-q{font-size:30px;font-weight:800;margin:6px 0 4px}
+  .step-sub{color:var(--dim);margin:0 0 16px;font-size:18px}
+  .choice-list{display:grid;gap:10px}
+  .choice{
+    text-align:left;border:2px solid var(--line);border-radius:16px;background:var(--panel);
+    padding:16px 18px;min-height:72px;font-size:23px;font-weight:700;
+  }
+  .choice small{display:block;color:var(--dim);font-size:16px;font-weight:600;margin-top:2px}
+  .crumbs{color:var(--accent);font-weight:700;font-size:17px;margin-bottom:12px;min-height:24px}
+
+  footer{margin-top:36px;border-top:2px solid var(--line);padding-top:14px;color:var(--dim);font-size:15px}
+  footer a{color:var(--accent)}
+
+  /* Meta Ray-Ban Display: 600x600, black = transparent, extra-large text */
+  html[data-hatch-target="display_glasses"] body{font-size:22px}
+  html[data-hatch-target="display_glasses"] main{max-width:600px;padding:14px 14px 30px}
+  html[data-hatch-target="display_glasses"] h1{font-size:34px}
+  html[data-hatch-target="display_glasses"] .model-name{font-size:28px}
+  html[data-hatch-target="display_glasses"] .model-specs{font-size:23px}
+  html[data-hatch-target="display_glasses"] .list{grid-template-columns:minmax(0,1fr)}
+  html[data-hatch-target="display_glasses"] .hero .num{font-size:84px}
+  html[data-hatch-target="display_glasses"] button:focus-visible,
+  html[data-hatch-target="display_glasses"] input:focus-visible{outline-width:5px}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- HOME / BROWSE -->
+  <section id="view-home">
+    <h1>Find a Mercedes</h1>
+    <p class="sub">Engine, horsepower &amp; torque — 2025–2026 US lineup</p>
+
+    <div class="top-actions">
+      <button class="big-btn" id="btn-identify" type="button">Identify a car</button>
+      <button class="big-btn" id="btn-compare" type="button">Compare two</button>
+    </div>
+
+    <div class="search-row">
+      <input id="search" type="search" placeholder="Search model or engine — e.g. GLE, 63, M177" aria-label="Search by model name or engine code" autocomplete="off">
+      <button class="kbd-btn" id="btn-kbd" type="button" aria-expanded="false">ABC</button>
+    </div>
+    <div id="keyboard" aria-label="On-screen keyboard"></div>
+
+    <div class="chips" id="filters" role="group" aria-label="Filters"></div>
+    <div class="sort-row">
+      <span class="sort-label">Sort:</span>
+      <span id="sorts"></span>
+    </div>
+    <p id="count" aria-live="polite"></p>
+    <div id="results"></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="view-detail" class="hidden">
+    <button class="back-btn" type="button" data-back>← Back</button>
+    <div id="detail-body"></div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="view-compare" class="hidden">
+    <button class="back-btn" type="button" data-back>← Back</button>
+    <h1>Compare</h1>
+    <p class="sub">Tap a slot to pick a model. Stronger number wins each row.</p>
+    <button class="slot" id="slot-a" type="button"></button>
+    <button class="slot" id="slot-b" type="button"></button>
+    <div id="compare-body"></div>
+  </section>
+
+  <!-- PICKER (for compare) -->
+  <section id="view-picker" class="hidden">
+    <button class="back-btn" type="button" data-back>← Back</button>
+    <h1 id="picker-title">Pick a model</h1>
+    <p class="sub" id="picker-sub"></p>
+    <div class="search-row">
+      <input id="picker-search" type="search" placeholder="Search models" aria-label="Search models" autocomplete="off">
+    </div>
+    <div id="picker-list" class="list"></div>
+  </section>
+
+  <!-- IDENTIFY -->
+  <section id="view-identify" class="hidden">
+    <button class="back-btn" type="button" data-back>← Back</button>
+    <div class="crumbs" id="id-crumbs"></div>
+    <div id="id-body"></div>
+  </section>
+
+  <footer>
+    Specs: <a href="https://www.mbusa.com/en/vehicles" target="_blank" rel="noopener">Mercedes-Benz USA</a>
+    and <a href="https://media.mbusa.com" target="_blank" rel="noopener">MBUSA media</a> quick-reference guides,
+    2025–2026 US models, checked Dec 18, 2026. Horsepower/torque are manufacturer figures; 0–60 mph is a manufacturer estimate.
+    Verify against the Monroney label / MBUSA for the specific VIN.
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* Data verified against Mercedes-Benz USA / MBUSA media, Dec 18, 2026.
+   Tuple: [name, class, body, years, engine, hp, hpNote, torque lb-ft, tqNote,
+           0-60 s, transmission, drivetrain, powertrain, extra, talking point] */
+var RAW = [
+/* ---- CLA ---- */
+["CLA 250 Coupe","CLA","Coupe","2025–2026","M260 2.0L turbo I4 mild hybrid",221,"",258,"",6.3,"8G-DCT","FWD / 4MATIC","Mild hybrid","","Entry point to the brand — coupe looks, sedan practicality, 48V mild hybrid."],
+["CLA 250+ with EQ Technology","CLA","Coupe","2026","Rear electric motor, 800V",268,"",247,"",6.6,"2-speed","RWD","Electric","85 kWh · up to 374 mi EPA range","New electric CLA — up to 374 miles of range, the longest-range EV in its class."],
+["CLA 350 4MATIC with EQ Technology","CLA","Coupe","2026","Dual electric motors, 800V",349,"",380,"",4.8,"2-speed","AWD","Electric","85 kWh · 312 mi EPA range","Dual-motor electric CLA — 0–60 in 4.8 with 312 miles of range."],
+/* ---- C-Class ---- */
+["C 300","C-Class","Sedan","2025–2026","M254 2.0L turbo I4 mild hybrid",255,"",295,"",6.0,"9G-TRONIC","RWD / 4MATIC","Mild hybrid","","The core Mercedes sedan — S-Class tech in a compact footprint."],
+["Mercedes-AMG C 43","C-Class","Sedan","2025–2026","AMG M139l 2.0L I4 electric turbo, handcrafted",416,"",369,"",4.3,"AMG SPEEDSHIFT MCT 9","4MATIC","Mild hybrid","","Handcrafted AMG engine with F1-derived electric exhaust-gas turbo."],
+["Mercedes-AMG C 63 S E Performance","C-Class","Sedan","2025–2026","AMG M139l 2.0L I4 electric turbo + rear electric motor, handcrafted",671,"",752,"",3.3,"AMG SPEEDSHIFT MCT 9 + rear EDU","4MATIC+","Plug-in hybrid","6.1 kWh battery · performance hybrid (EPA electric range ~0–1 mi blended)","671 hp from a four-cylinder hybrid — the most powerful C-Class ever."],
+/* ---- CLE ---- */
+["CLE 300 4MATIC","CLE","Coupe / Cabriolet","2025–2026","M254 2.0L turbo I4 mild hybrid",255,"",295,"",6.2,"9G-TRONIC","4MATIC","Mild hybrid","","Replaced both C and E coupes — one elegant two-door, coupe or cabriolet."],
+["CLE 450 4MATIC","CLE","Coupe / Cabriolet","2025–2026","M256 3.0L turbo I6 mild hybrid",375,"",369,"",4.2,"9G-TRONIC","4MATIC","Mild hybrid","","Silky turbo inline-six — the sweet spot of the CLE range."],
+["Mercedes-AMG CLE 53 4MATIC+","CLE","Coupe / Cabriolet","2025–2026","AMG M256 3.0L turbo I6 mild hybrid",443,"",413,"",4.2,"AMG SPEEDSHIFT TCT 9","4MATIC+","Mild hybrid","0–60 in 4.0 s with Race Start","AMG coupe with drift-capable 4MATIC+ and Race Start launch control."],
+/* ---- E-Class ---- */
+["E 350","E-Class","Sedan","2025–2026","M254 2.0L turbo I4 mild hybrid",255,"",295,"",6.1,"9G-TRONIC","RWD / 4MATIC","Mild hybrid","","The executive standard — MBUX Superscreen and first-class rear legroom."],
+["E 450 4MATIC","E-Class","Sedan","2025–2026","M256 3.0L turbo I6 mild hybrid",375,"",369,"",4.4,"9G-TRONIC","4MATIC","Mild hybrid","","Inline-six smoothness with 4.4-second pace — the E-Class to buy."],
+["Mercedes-AMG E 53 Hybrid 4MATIC+","E-Class","Sedan","2025–2026","AMG M256 3.0L turbo I6 + electric motor",577,"604 hp with Race Start",553,"",3.9,"AMG SPEEDSHIFT TCT 9","4MATIC+","Plug-in hybrid","21.2 kWh usable · 42 mi EPA electric range","AMG performance with 42 miles of silent electric commuting."],
+/* ---- S-Class / Maybach S ---- */
+["S 500 4MATIC","S-Class","Sedan","2025–2026","M256 3.0L turbo I6 mild hybrid",442,"",413,"",4.5,"9G-TRONIC","4MATIC","Mild hybrid","","The flagship sedan — inline-six, air suspension, rear-axle steering."],
+["S 580 4MATIC","S-Class","Sedan","2025–2026","M176 4.0L biturbo V8 mild hybrid",496,"",516,"",4.3,"9G-TRONIC","4MATIC","Mild hybrid","","Effortless biturbo V8 — the S-Class most customers actually want."],
+["Mercedes-AMG S 63 E Performance","S-Class","Sedan","2025–2026","AMG 4.0L biturbo V8 + rear electric motor, handcrafted",791,"",1055,"",3.3,"AMG SPEEDSHIFT MCT 9 + rear EDU","4MATIC+","Plug-in hybrid","13.1 kWh battery · 16 mi EPA electric range","791 hp and 1,055 lb-ft — a limousine that launches like a supercar."],
+["Mercedes-Maybach S 580 4MATIC","Maybach S-Class","Sedan","2025–2026","M176 4.0L biturbo V8 mild hybrid",496,"",516,"",4.7,"9G-TRONIC","4MATIC","Mild hybrid","","Chauffeured luxury — extended wheelbase, executive rear seats."],
+["Mercedes-Maybach S 680 4MATIC","Maybach S-Class","Sedan","2025–2026","M279 6.0L biturbo V12",621,"",664,"",4.5,"9G-TRONIC","4MATIC","Gasoline","","One of the last V12s on sale — twelve cylinders, near-silent thrust."],
+/* ---- AMG GT / SL ---- */
+["Mercedes-AMG GT 43 Coupe","AMG GT","Coupe","2025–2026","AMG M139l 2.0L I4 electric turbo, handcrafted",416,"",369,"",4.5,"AMG SPEEDSHIFT MCT 9","RWD","Mild hybrid","","Rear-drive AMG GT with the handcrafted electric-turbo four."],
+["Mercedes-AMG GT 55 4MATIC+ Coupe","AMG GT","Coupe","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",469,"",516,"",3.8,"AMG SPEEDSHIFT MCT 9","4MATIC+","Mild hybrid","","Handcrafted Affalterbach V8, all-wheel drive, 2+2 grand tourer."],
+["Mercedes-AMG GT 63 4MATIC+ Coupe","AMG GT","Coupe","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",577,"",590,"",3.1,"AMG SPEEDSHIFT MCT 9","4MATIC+","Mild hybrid","","577 hp flagship coupe — 0–60 in 3.1 seconds."],
+["Mercedes-AMG GT 63 S E Performance Coupe","AMG GT","Coupe","2025–2026","AMG M177 4.0L biturbo V8 + rear electric motor, handcrafted",805,"",1047,"",2.7,"AMG SPEEDSHIFT MCT 9 + rear EDU","4MATIC+","Plug-in hybrid","6.1 kWh battery · manufacturer electric range ~7 mi","805 hp — the most powerful production Mercedes-AMG ever."],
+["Mercedes-AMG SL 43 Roadster","SL","Roadster","2025–2026","AMG M139l 2.0L I4 electric turbo, handcrafted",416,"",369,"",4.6,"AMG SPEEDSHIFT MCT 9","RWD","Mild hybrid","","Lightest SL — rear-drive roadster with F1 electric-turbo tech."],
+["Mercedes-AMG SL 55 4MATIC+ Roadster","SL","Roadster","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",469,"",516,"",3.8,"AMG SPEEDSHIFT MCT 9","4MATIC+","Mild hybrid","","V8 roadster with 2+2 seating and a fabric soft top."],
+["Mercedes-AMG SL 63 4MATIC+ Roadster","SL","Roadster","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",577,"",590,"",3.5,"AMG SPEEDSHIFT MCT 9","4MATIC+","Mild hybrid","","577 hp open-top flagship — supercar pace, grand-tourer comfort."],
+/* ---- GLA / GLB ---- */
+["GLA 250","GLA","SUV","2025–2026","M260 2.0L turbo I4 mild hybrid",221,"",258,"",6.6,"8G-DCT","FWD / 4MATIC","Mild hybrid","0–60: 6.8 s FWD · 6.6 s 4MATIC","Compact luxury SUV — easiest Mercedes to park, easiest to own."],
+["Mercedes-AMG GLA 35 4MATIC","GLA","SUV","2025–2026","AMG M260 2.0L turbo I4 mild hybrid",302,"",295,"",5.1,"AMG SPEEDSHIFT DCT 8","4MATIC","Mild hybrid","","302 hp pocket AMG — hot-hatch pace in SUV form."],
+["GLB 250","GLB","SUV","2025–2026","M260 2.0L turbo I4 mild hybrid",221,"",258,"",6.9,"8G-DCT","FWD / 4MATIC","Mild hybrid","","The boxy one — optional third row, seats up to seven."],
+["Mercedes-AMG GLB 35 4MATIC","GLB","SUV","2025–2026","AMG M260 2.0L turbo I4 mild hybrid",302,"",295,"",5.4,"AMG SPEEDSHIFT DCT 8","4MATIC","Mild hybrid","","Seven-seat practicality with 302 AMG horsepower."],
+/* ---- GLC ---- */
+["GLC 300","GLC","SUV","2025–2026","M254 2.0L turbo I4 mild hybrid",255,"",295,"",5.9,"9G-TRONIC","RWD / 4MATIC","Mild hybrid","","Best-selling Mercedes in America — the default luxury SUV."],
+["GLC 350e 4MATIC","GLC","SUV","2025–2026","M254 2.0L turbo I4 + electric motor",313,"",406,"",6.3,"9G-TRONIC","4MATIC","Plug-in hybrid","23.3 kWh usable · 54 mi EPA electric range","54 electric miles — best in segment; most commutes never burn gas."],
+["Mercedes-AMG GLC 43 4MATIC","GLC","SUV","2025–2026","AMG M139l 2.0L I4 electric turbo, handcrafted",416,"",369,"",4.7,"AMG SPEEDSHIFT MCT 9","4MATIC","Mild hybrid","","Handcrafted electric-turbo AMG in the family SUV."],
+["Mercedes-AMG GLC 63 S E Performance","GLC","SUV","2025–2026","AMG M139l 2.0L I4 electric turbo + rear electric motor, handcrafted",671,"",752,"",3.5,"AMG SPEEDSHIFT MCT 9 + rear EDU","4MATIC+","Plug-in hybrid","6.1 kWh battery · performance hybrid (EPA electric range ~0–1 mi blended)","671 hp SUV — F1 hybrid tech, school-run shape."],
+/* ---- GLE ---- */
+["GLE 350","GLE","SUV","2025–2026","M254 2.0L turbo I4 mild hybrid",255,"",295,"",6.9,"9G-TRONIC","RWD / 4MATIC","Mild hybrid","","Midsize luxury SUV with optional third row."],
+["GLE 450 4MATIC","GLE","SUV","2025–2026","M256 3.0L turbo I6 mild hybrid",375,"",369,"",5.3,"9G-TRONIC","4MATIC","Mild hybrid","","Inline-six GLE — the volume pick for a reason."],
+["GLE 450e 4MATIC","GLE","SUV","2025–2026","M254 2.0L turbo I4 + electric motor",381,"",479,"",5.8,"9G-TRONIC","4MATIC","Plug-in hybrid","23.3 kWh usable · 49 mi EPA electric range","49 electric miles plus 479 lb-ft — plug-in without compromise."],
+["Mercedes-AMG GLE 53 4MATIC+","GLE","SUV","2025–2026","AMG M256 3.0L turbo I6 mild hybrid",429,"",413,"",4.9,"AMG SPEEDSHIFT TCT 9","4MATIC+","Mild hybrid","","AMG inline-six with active ride control — pace and poise."],
+["Mercedes-AMG GLE 63 S 4MATIC+","GLE","SUV","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",603,"",627,"",3.7,"AMG SPEEDSHIFT TCT 9","4MATIC+","Mild hybrid","","603 handcrafted V8 horsepower — a supercar in SUV clothing."],
+/* ---- GLS / Maybach GLS ---- */
+["GLS 450 4MATIC","GLS","SUV","2025–2026","M256 3.0L turbo I6 mild hybrid",375,"",369,"",5.8,"9G-TRONIC","4MATIC","Mild hybrid","","The S-Class of SUVs — three full rows, seven seats."],
+["GLS 580 4MATIC","GLS","SUV","2025–2026","M176 4.0L biturbo V8 mild hybrid",510,"",538,"",4.7,"9G-TRONIC","4MATIC","Mild hybrid","","Biturbo V8 flagship family hauler."],
+["Mercedes-AMG GLS 63 4MATIC+","GLS","SUV","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",603,"",627,"",4.1,"AMG SPEEDSHIFT TCT 9","4MATIC+","Mild hybrid","","603 hp, seven seats — the fastest way to move the whole family."],
+["Mercedes-Maybach GLS 600 4MATIC","Maybach GLS","SUV","2025–2026","M176 4.0L biturbo V8 mild hybrid",550,"",538,"2026 figure reported up to 568 lb-ft — verify on label",4.7,"9G-TRONIC","4MATIC","Mild hybrid","","First-class rear cabin, Maybach ride — the chauffeured SUV."],
+/* ---- G-Class ---- */
+["G 550","G-Class","SUV","2025–2026","M256 3.0L turbo I6 mild hybrid",443,"",413,"",5.3,"9G-TRONIC","4MATIC","Mild hybrid","","The icon — three locking differentials, ladder frame, hand-built in Graz."],
+["Mercedes-AMG G 63","G-Class","SUV","2025–2026","AMG M177 4.0L biturbo V8, handcrafted — One Man, One Engine",577,"",627,"",4.2,"AMG SPEEDSHIFT TCT 9","4MATIC","Mild hybrid","","577 hp G-Wagen — side pipes, launch control, unmatched presence."],
+["G 580 with EQ Technology","G-Class","SUV","2025–2026","Four electric motors (one per wheel)",579,"",859,"",4.6,"2-speed per motor","AWD","Electric","116 kWh usable · 239 mi EPA range","Electric G — 859 lb-ft and a tank turn (G-Turn) on the spot."],
+/* ---- EQB (2025 only) ---- */
+["EQB 250+","EQB","SUV","2025","Front electric motor",188,"",284,"",8.5,"Single-speed","FWD","Electric","70.5 kWh · 251 mi EPA range","Electric seven-seater (2025 final year) — 251 miles of range."],
+["EQB 300 4MATIC","EQB","SUV","2025","Dual electric motors",225,"",288,"",7.6,"Single-speed","AWD","Electric","70.5 kWh · 205 mi EPA range","Dual-motor electric GLB with optional third row (2025 final year)."],
+["EQB 350 4MATIC","EQB","SUV","2025","Dual electric motors",288,"",383,"",5.8,"Single-speed","AWD","Electric","70.5 kWh · 206 mi EPA range","Quickest EQB — 288 hp, seven seats, zero gas (2025 final year)."],
+/* ---- EQE Sedan ---- */
+["EQE 350+ Sedan","EQE Sedan","Sedan","2025","Rear electric motor",288,"",391,"",6.2,"Single-speed","RWD","Electric","96 kWh · 308 mi EPA range","Electric E-Class — 308 miles, whisper quiet. Replaced by EQE 320+ for 2026."],
+["EQE 350 4MATIC Sedan","EQE Sedan","Sedan","2025","Dual electric motors",288,"",564,"",6.0,"Single-speed","AWD","Electric","90.6 kWh · 267 mi EPA range","All-wheel-drive EQE with 564 lb-ft. Replaced by EQE 320 4MATIC for 2026."],
+["EQE 500 4MATIC Sedan","EQE Sedan","Sedan","2025","Dual electric motors",402,"",633,"",4.5,"Single-speed","AWD","Electric","96 kWh · 266 mi EPA range","402 hp electric sedan (2025 final year)."],
+["EQE 320+ Sedan","EQE Sedan","Sedan","2026","Rear electric motor",315,"",416,"",5.8,"Single-speed","RWD","Electric","96 kWh · 308 mi EPA range","More power for 2026 — 315 hp and 308 miles of range."],
+["EQE 320 4MATIC Sedan","EQE Sedan","Sedan","2026","Dual electric motors",315,"",564,"",5.5,"Single-speed","AWD","Electric","90.5 kWh · 267 mi EPA range","Dual-motor EQE, 564 lb-ft of instant torque."],
+["Mercedes-AMG EQE Sedan","EQE Sedan","Sedan","2025–2026","Dual AMG electric motors",617,"677 hp with AMG Dynamic Plus boost",701,"738 lb-ft with boost",3.2,"Single-speed","AWD","Electric","90.6 kWh · 220 mi EPA range","AMG electric sedan — 677 hp on boost, 0–60 in 3.2."],
+/* ---- EQE SUV ---- */
+["EQE 350+ SUV","EQE SUV","SUV","2025","Rear electric motor",288,"",417,"",6.4,"Single-speed","RWD","Electric","96 kWh · 302 mi EPA range","Electric midsize SUV, 302-mile range. Replaced by EQE 320+ SUV for 2026."],
+["EQE 350 4MATIC SUV","EQE SUV","SUV","2025","Dual electric motors",288,"",564,"",6.2,"Single-speed","AWD","Electric","90.6 kWh · 253 mi EPA range","AWD electric SUV with 564 lb-ft. Replaced by EQE 320 4MATIC SUV for 2026."],
+["EQE 500 4MATIC SUV","EQE SUV","SUV","2025","Dual electric motors",402,"",633,"",4.7,"Single-speed","AWD","Electric","96 kWh · 264 mi EPA range","402 hp electric SUV (2025 final year)."],
+["EQE 320+ SUV","EQE SUV","SUV","2026","Rear electric motor",315,"",416,"",5.9,"Single-speed","RWD","Electric","96 kWh · 302 mi EPA range","315 hp and 302 miles — the range pick of the EQE SUVs."],
+["EQE 320 4MATIC SUV","EQE SUV","SUV","2026","Dual electric motors",315,"",564,"",6.2,"Single-speed","AWD","Electric","90.5 kWh · 253 mi EPA range","Dual-motor traction, instant 564 lb-ft."],
+["Mercedes-AMG EQE SUV","EQE SUV","SUV","2025–2026","Dual AMG electric motors",617,"677 hp with AMG Dynamic Plus boost",701,"738 lb-ft with boost",3.4,"Single-speed","AWD","Electric","90.6 kWh · 230 mi EPA range","AMG electric SUV — supercar launch, family shape."],
+/* ---- EQS Sedan ---- */
+["EQS 450+ Sedan","EQS Sedan","Sedan","2025–2026","Rear electric motor",355,"",419,"",5.9,"Single-speed","RWD","Electric","118 kWh · 390 mi EPA range","390 miles — among the longest-range EVs you can buy."],
+["EQS 450 4MATIC Sedan","EQS Sedan","Sedan","2025–2026","Dual electric motors",355,"",590,"",5.4,"Single-speed","AWD","Electric","118 kWh · 367 mi EPA range","Electric S-Class with AWD and 367-mile range."],
+["EQS 580 4MATIC Sedan","EQS Sedan","Sedan","2025–2026","Dual electric motors",536,"",633,"",4.2,"Single-speed","AWD","Electric","118 kWh · 371 mi EPA range","536 hp flagship EV — MBUX Hyperscreen, 371 miles."],
+["Mercedes-AMG EQS Sedan","EQS Sedan","Sedan","2025","Dual AMG electric motors",649,"",700,"",3.4,"Single-speed","AWD","Electric","118 kWh · 315 mi EPA range","AMG's electric flagship sedan (2025 final year)."],
+/* ---- EQS SUV ---- */
+["EQS 450+ SUV","EQS SUV","SUV","2025","Rear electric motor",355,"",419,"",6.5,"Single-speed","RWD","Electric","118 kWh · 323 mi EPA range","Three-row electric flagship, 323-mile range (2025 final year)."],
+["EQS 450 4MATIC SUV","EQS SUV","SUV","2025–2026","Dual electric motors",355,"",590,"",5.9,"Single-speed","AWD","Electric","118 kWh · 312 mi EPA range","Renamed EQS 400 4MATIC for 2026 — same powertrain, three rows."],
+["EQS 580 4MATIC SUV","EQS SUV","SUV","2025–2026","Dual electric motors",536,"",633,"",4.6,"Single-speed","AWD","Electric","118 kWh · 317 mi EPA range","Renamed EQS 550 4MATIC for 2026 — 536 hp, seven seats, electric."]
+];
+
+var SIZE = {
+  "CLA":"Compact","GLA":"Compact","GLB":"Compact","EQB":"Compact",
+  "C-Class":"Midsize","CLE":"Midsize","GLC":"Midsize","EQE Sedan":"Midsize","EQE SUV":"Midsize",
+  "E-Class":"Full-size","GLE":"Full-size","AMG GT":"Sports","SL":"Sports",
+  "S-Class":"Flagship","Maybach S-Class":"Flagship","GLS":"Flagship","Maybach GLS":"Flagship",
+  "G-Class":"Flagship","EQS Sedan":"Flagship","EQS SUV":"Flagship"
+};
+var MODELS = RAW.map(function(r,i){
+  return {id:i,name:r[0],cls:r[1],body:r[2],years:r[3],engine:r[4],hp:r[5],hpNote:r[6],
+    tq:r[7],tqNote:r[8],z:r[9],trans:r[10],drive:r[11],pt:r[12],extra:r[13],talk:r[14],
+    size:SIZE[r[1]]||"Midsize",
+    amg:r[0].indexOf("AMG")>-1};
+});
+
+var state = {
+  filter:"All", sort:"class", query:"",
+  favorites:{},           /* session-only stars */
+  compare:[null,null], pickerSlot:0, openClass:null,
+  identify:{step:0,body:null,size:null,pt:null},
+  stack:["home"]
+};
+var FILTERS = ["All","AMG","Electric","Plug-in Hybrid","SUV","Sedan/Coupe","★ Starred"];
+var SORTS = [["class","By class"],["hp","Horsepower"],["tq","Torque"],["z","0–60"]];
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function fmt(n){return n.toLocaleString("en-US");}
+
+function matches(m){
+  var f = state.filter;
+  if(f==="AMG" && !m.amg) return false;
+  if(f==="Electric" && m.pt!=="Electric") return false;
+  if(f==="Plug-in Hybrid" && m.pt!=="Plug-in hybrid") return false;
+  if(f==="SUV" && m.body!=="SUV") return false;
+  if(f==="Sedan/Coupe" && m.body==="SUV") return false;
+  if(f==="★ Starred" && !state.favorites[m.id]) return false;
+  if(state.query){
+    var q = state.query.toLowerCase();
+    var hay = (m.name+" "+m.cls+" "+m.engine+" "+m.pt+" "+m.body).toLowerCase();
+    var words = q.split(/\s+/).filter(Boolean);
+    for(var i=0;i<words.length;i++){ if(hay.indexOf(words[i])===-1) return false; }
+  }
+  return true;
+}
+function sorted(list){
+  var a = list.slice();
+  if(state.sort==="hp") a.sort(function(x,y){return y.hp-x.hp;});
+  else if(state.sort==="tq") a.sort(function(x,y){return y.tq-x.tq;});
+  else if(state.sort==="z") a.sort(function(x,y){return x.z-y.z;});
+  return a;
+}
+function badge(m){
+  if(m.pt==="Electric") return '<span class="badge eq">ELECTRIC</span>';
+  if(m.pt==="Plug-in hybrid") return '<span class="badge phev">PLUG-IN</span>';
+  if(m.amg) return '<span class="badge">AMG</span>';
+  return "";
+}
+function rowHTML(m){
+  var star = !!state.favorites[m.id];
+  return '<div class="row">'
+    + '<button type="button" class="model-btn" data-open="'+m.id+'">'
+    +   '<div class="model-name">'+esc(m.name)+badge(m)+'</div>'
+    +   '<div class="model-meta">'+esc(m.engine)+'</div>'
+    +   '<div class="model-specs"><span class="hp">'+fmt(m.hp)+' hp</span> · <span class="tq">'+fmt(m.tq)+' lb-ft</span> · '+m.z.toFixed(1)+'s 0–60</div>'
+    + '</button>'
+    + '<button type="button" class="star-btn'+(star?" on":"")+'" data-star="'+m.id+'" aria-label="'+(star?"Unstar ":"Star ")+esc(m.name)+'" aria-pressed="'+star+'">'+(star?"★":"☆")+'</button>'
+    + '</div>';
+}
+
+function renderFilters(){
+  $("filters").innerHTML = FILTERS.map(function(f){
+    return '<button type="button" class="chip" data-filter="'+esc(f)+'" aria-pressed="'+(state.filter===f)+'">'+esc(f)+'</button>';
+  }).join("");
+  $("sorts").innerHTML = SORTS.map(function(s){
+    return '<button type="button" class="chip small" data-sort="'+s[0]+'" aria-pressed="'+(state.sort===s[0])+'">'+s[1]+'</button>';
+  }).join(" ");
+}
+function renderResults(){
+  var list = MODELS.filter(matches);
+  $("count").textContent = list.length + (list.length===1?" model":" models")
+    + (state.filter!=="All" ? " · "+state.filter : "")
+    + (state.query ? ' · "'+state.query+'"' : "");
+  if(!list.length){
+    $("results").innerHTML = '<div class="empty">No models match.'
+      + (state.filter==="★ Starred" ? "<br>Tap ☆ on any model to star it for quick access. Stars last for this session." : "<br>Try a different search or filter.")
+      + '</div>';
+    return;
+  }
+  if(state.sort!=="class"){
+    $("results").innerHTML = '<div class="list">' + sorted(list).map(rowHTML).join("") + '</div>';
+    return;
+  }
+  var order = [], byClass = {};
+  list.forEach(function(m){
+    if(!byClass[m.cls]){ byClass[m.cls]=[]; order.push(m.cls); }
+    byClass[m.cls].push(m);
+  });
+  var expandAll = !!state.query;
+  $("results").innerHTML = order.map(function(c){
+    var open = expandAll || state.openClass===c;
+    return '<button type="button" class="class-head" data-class="'+esc(c)+'" aria-expanded="'+open+'">'
+      + esc(c)+' <span>'+byClass[c].length+(byClass[c].length===1?' model ':' models ')+(open?"▾":"▸")+'</span></button>'
+      + (open ? '<div class="list">' + byClass[c].map(rowHTML).join("") + '</div>' : "");
+  }).join("");
+}
+
+/* ---------- views / navigation ---------- */
+var VIEWS = ["home","detail","compare","picker","identify"];
+function show(view, push){
+  VIEWS.forEach(function(v){ $("view-"+v).classList.toggle("hidden", v!==view); });
+  if(push !== false && state.stack[state.stack.length-1] !== view) state.stack.push(view);
+  window.scrollTo(0,0);
+  var first = document.querySelector("#view-"+view+" button, #view-"+view+" input");
+  if(first) first.focus({preventScroll:true});
+}
+function goBack(){
+  if(state.stack.length <= 1){ show("home", false); return; }
+  state.stack.pop();
+  var prev = state.stack[state.stack.length-1];
+  if(prev==="home") renderResults();
+  if(prev==="compare") renderCompare();
+  show(prev, false);
+}
+
+/* ---------- detail ---------- */
+function openDetail(id){
+  var m = MODELS[id], star = !!state.favorites[m.id];
+  var notes = [m.hpNote, m.tqNote].filter(Boolean).join(" · ");
+  var specs = [
+    ["Engine", m.engine],
+    ["0–60 mph", m.z.toFixed(1)+" seconds"],
+    ["Transmission", m.trans],
+    ["Drivetrain", m.drive],
+    ["Powertrain", m.pt],
+    ["Model years (US)", m.years]
+  ];
+  if(m.extra) specs.push([m.pt==="Electric" ? "Battery & range" : "Battery / notes", m.extra]);
+  $("detail-body").innerHTML =
+      '<h2 class="detail-name">'+esc(m.name)+badge(m)+'</h2>'
+    + '<p class="detail-meta">'+esc(m.cls)+' · '+esc(m.body)+' · '+esc(m.years)+'</p>'
+    + '<div class="hero-specs">'
+    +   '<div class="hero"><div class="num">'+fmt(m.hp)+'</div><div class="unit">HORSEPOWER</div></div>'
+    +   '<div class="hero torque"><div class="num">'+fmt(m.tq)+'</div><div class="unit">LB-FT TORQUE</div></div>'
+    + '</div>'
+    + (notes ? '<p class="hero-note">'+esc(notes)+'</p>' : "")
+    + '<div class="talk"><div class="k">Sales talking point</div>'+esc(m.talk)+'</div>'
+    + '<div class="spec-grid">'
+    +   specs.map(function(s){return '<div class="spec"><div class="k">'+esc(s[0])+'</div><div class="v">'+esc(s[1])+'</div></div>';}).join("")
+    + '</div>'
+    + '<div class="detail-actions">'
+    +   '<button type="button" class="big-btn" data-star="'+m.id+'" aria-pressed="'+star+'">'+(star?"★ Starred":"☆ Star this model")+'</button>'
+    +   '<button type="button" class="big-btn" data-compare-with="'+m.id+'">Compare this…</button>'
+    + '</div>';
+  show("detail");
+}
+
+/* ---------- compare ---------- */
+function slotHTML(label, m){
+  return '<div class="k">'+label+'</div><div class="v">'
+    + (m ? esc(m.name) : "Tap to pick a model") + '</div>'
+    + (m ? '<div style="color:var(--dim);font-size:17px">'+fmt(m.hp)+' hp · '+fmt(m.tq)+' lb-ft · '+m.z.toFixed(1)+'s 0–60</div>' : "");
+}
+function renderCompare(){
+  var a = state.compare[0]!==null ? MODELS[state.compare[0]] : null;
+  var b = state.compare[1]!==null ? MODELS[state.compare[1]] : null;
+  $("slot-a").innerHTML = slotHTML("Model A", a);
+  $("slot-b").innerHTML = slotHTML("Model B", b);
+  if(!a || !b){
+    $("compare-body").innerHTML = '<div class="empty">Pick two models to see them side by side.</div>';
+    return;
+  }
+  function row(k, va, vb, winner, big){
+    var cls = big ? ' class="big"' : "";
+    return '<tr><td class="k">'+k+'</td>'
+      + '<td'+(winner===0?' class="win"':'')+'><span'+cls+'>'+va+'</span></td>'
+      + '<td'+(winner===1?' class="win"':'')+'><span'+cls+'>'+vb+'</span></td></tr>';
+  }
+  function hi(x,y){ return x===y ? -1 : (x>y?0:1); }
+  function lo(x,y){ return x===y ? -1 : (x<y?0:1); }
+  $("compare-body").innerHTML =
+      '<table class="compare"><colgroup><col style="width:24%"><col style="width:38%"><col style="width:38%"></colgroup><tr><th></th><th>'+esc(a.name)+'</th><th>'+esc(b.name)+'</th></tr>'
+    + row("Horsepower", fmt(a.hp)+" hp", fmt(b.hp)+" hp", hi(a.hp,b.hp), true)
+    + row("Torque", fmt(a.tq)+" lb-ft", fmt(b.tq)+" lb-ft", hi(a.tq,b.tq), true)
+    + row("0–60 mph", a.z.toFixed(1)+" s", b.z.toFixed(1)+" s", lo(a.z,b.z), true)
+    + row("Engine", esc(a.engine), esc(b.engine), -1, false)
+    + row("Powertrain", esc(a.pt), esc(b.pt), -1, false)
+    + row("Transmission", esc(a.trans), esc(b.trans), -1, false)
+    + row("Drivetrain", esc(a.drive), esc(b.drive), -1, false)
+    + row("Body / years", esc(a.body)+" · "+esc(a.years), esc(b.body)+" · "+esc(b.years), -1, false)
+    + (a.extra||b.extra ? row("Battery / range", esc(a.extra||"—"), esc(b.extra||"—"), -1, false) : "")
+    + '</table>';
+}
+function openPicker(slot){
+  state.pickerSlot = slot;
+  $("picker-title").textContent = "Pick Model " + (slot===0?"A":"B");
+  $("picker-sub").textContent = "Tap a model to put it in the comparison.";
+  $("picker-search").value = "";
+  renderPicker("");
+  show("picker");
+}
+function renderPicker(q){
+  q = (q||"").toLowerCase();
+  var list = MODELS.filter(function(m){
+    return !q || (m.name+" "+m.cls+" "+m.engine).toLowerCase().indexOf(q) > -1;
+  });
+  $("picker-list").innerHTML = list.length
+    ? list.map(function(m){
+        return '<div class="row"><button type="button" class="model-btn" data-pick="'+m.id+'">'
+          + '<div class="model-name">'+esc(m.name)+badge(m)+'</div>'
+          + '<div class="model-specs"><span class="hp">'+fmt(m.hp)+' hp</span> · <span class="tq">'+fmt(m.tq)+' lb-ft</span> · '+m.z.toFixed(1)+'s 0–60</div>'
+          + '</button></div>';
+      }).join("")
+    : '<div class="empty">No models match that search.</div>';
+}
+
+/* ---------- identify ---------- */
+var ID_STEPS = [
+  {key:"body", q:"What body style?", sub:"The car the customer saw — what shape was it?",
+   options:[["SUV","Tall, wagon-like rear"],["Sedan","Four doors, trunk"],["Coupe","Two doors / sloping roof"],["Roadster","Convertible / open top"]]},
+  {key:"size", q:"How big?", sub:"Rough size class.",
+   options:[["Compact","CLA, GLA, GLB size"],["Midsize","C-Class, GLC size"],["Full-size","E-Class, GLE size"],["Sports","AMG GT / SL"],["Flagship","S-Class, GLS, G-Class size"]]},
+  {key:"pt", q:"Powertrain?", sub:"Any clue — badges, charging port, exhaust sound?",
+   options:[["Any","Not sure — show everything"],["AMG","AMG badges / loud exhaust"],["Electric","EQ badge / no exhaust"],["Plug-in hybrid","Charge port + exhaust"],["Gas / mild hybrid","Regular gasoline model"]]}
+];
+function idMatches(){
+  var s = state.identify;
+  return MODELS.filter(function(m){
+    if(s.body){
+      if(s.body==="Coupe" && !(m.body.indexOf("Coupe")>-1)) return false;
+      if(s.body==="Roadster" && !(m.body==="Roadster" || m.body.indexOf("Cabriolet")>-1)) return false;
+      if(s.body==="Sedan" && m.body!=="Sedan") return false;
+      if(s.body==="SUV" && m.body!=="SUV") return false;
+    }
+    if(s.size && m.size!==s.size) return false;
+    if(s.pt && s.pt!=="Any"){
+      if(s.pt==="AMG" && !m.amg) return false;
+      if(s.pt==="Electric" && m.pt!=="Electric") return false;
+      if(s.pt==="Plug-in hybrid" && m.pt!=="Plug-in hybrid") return false;
+      if(s.pt==="Gas / mild hybrid" && !(m.pt==="Mild hybrid"||m.pt==="Gasoline")) return false;
+    }
+    return true;
+  });
+}
+function renderIdentify(){
+  var s = state.identify;
+  var crumbs = [s.body,s.size,s.pt].filter(Boolean);
+  $("id-crumbs").textContent = crumbs.length ? crumbs.join("  →  ") : "";
+  if(s.step >= ID_STEPS.length){
+    var list = idMatches();
+    $("id-body").innerHTML =
+        '<h2 class="step-q">'+list.length+' match'+(list.length===1?"":"es")+'</h2>'
+      + '<p class="step-sub">Tap a model for full specs.</p>'
+      + (list.length
+          ? '<div class="list">'+list.map(rowHTML).join("")+'</div>'
+          : '<div class="empty">Nothing fits that combination — try again with fewer constraints.</div>')
+      + '<div style="margin-top:16px"><button type="button" class="big-btn" data-id-restart style="width:100%">Start over</button></div>';
+    return;
+  }
+  var step = ID_STEPS[s.step];
+  /* live counts per option */
+  $("id-body").innerHTML =
+      '<h2 class="step-q">'+step.q+'</h2><p class="step-sub">'+step.sub+'</p>'
+    + '<div class="choice-list">'
+    + step.options.map(function(o){
+        var saved = s[step.key]; s[step.key] = o[0];
+        var n = idMatches().length; s[step.key] = saved;
+        return '<button type="button" class="choice" data-id-opt="'+esc(o[0])+'">'+esc(o[0])
+          + '<small>'+esc(o[1])+' · '+n+' model'+(n===1?"":"s")+'</small></button>';
+      }).join("")
+    + '</div>';
+}
+
+/* ---------- on-screen keyboard (glasses) ---------- */
+function buildKeyboard(){
+  var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
+  var html = '<div class="keys">';
+  chars.forEach(function(c){ html += '<button type="button" class="key" data-key="'+c+'">'+c+'</button>'; });
+  html += '<button type="button" class="key wide" data-key=" ">SPACE</button>';
+  html += '<button type="button" class="key wide" data-key="BACK">⌫ DEL</button>';
+  html += '<button type="button" class="key wide" data-key="CLEAR">CLEAR</button>';
+  html += '<button type="button" class="key wide" data-key="DONE">DONE</button>';
+  html += '</div>';
+  $("keyboard").innerHTML = html;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", function(e){
+  var t = e.target.closest("button");
+  if(!t) return;
+  if(t.hasAttribute("data-back")){ goBack(); return; }
+  if(t.dataset.open !== undefined && t.dataset.open !== ""){ openDetail(+t.dataset.open); return; }
+  if(t.dataset.star !== undefined && t.dataset.star !== ""){
+    var id = +t.dataset.star;
+    if(state.favorites[id]) delete state.favorites[id]; else state.favorites[id] = true;
+    renderResults();
+    if(!$("view-detail").classList.contains("hidden")){ openDetail(id); state.stack.pop(); }
+    if(!$("view-identify").classList.contains("hidden")) renderIdentify();
+    return;
+  }
+  if(t.dataset.class){ state.openClass = (state.openClass===t.dataset.class ? null : t.dataset.class); renderResults(); return; }
+  if(t.dataset.filter){ state.filter = t.dataset.filter; renderFilters(); renderResults(); return; }
+  if(t.dataset.sort){ state.sort = t.dataset.sort; renderFilters(); renderResults(); return; }
+  if(t.dataset.compareWith !== undefined && t.dataset.compareWith !== ""){
+    state.compare[0] = +t.dataset.compareWith; state.compare[1] = null;
+    renderCompare(); show("compare"); openPicker(1); return;
+  }
+  if(t.dataset.pick !== undefined && t.dataset.pick !== ""){
+    state.compare[state.pickerSlot] = +t.dataset.pick;
+    renderCompare(); goBack(); return;
+  }
+  if(t.dataset.idOpt){
+    var step = ID_STEPS[state.identify.step];
+    state.identify[step.key] = t.dataset.idOpt;
+    state.identify.step++;
+    renderIdentify();
+    var first = document.querySelector("#id-body button");
+    if(first) first.focus({preventScroll:true});
+    return;
+  }
+  if(t.hasAttribute("data-id-restart")){
+    state.identify = {step:0,body:null,size:null,pt:null};
+    renderIdentify(); return;
+  }
+  if(t.dataset.key !== undefined && t.dataset.key !== ""){
+    var k = t.dataset.key, input = $("search");
+    if(k==="BACK") input.value = input.value.slice(0,-1);
+    else if(k==="CLEAR") input.value = "";
+    else if(k==="DONE"){ $("keyboard").classList.remove("open"); $("btn-kbd").setAttribute("aria-expanded","false"); }
+    else input.value += k;
+    state.query = input.value.trim();
+    renderResults();
+    return;
+  }
+});
+$("btn-identify").addEventListener("click", function(){
+  state.identify = {step:0,body:null,size:null,pt:null};
+  renderIdentify(); show("identify");
+});
+$("btn-compare").addEventListener("click", function(){ renderCompare(); show("compare"); });
+$("slot-a").addEventListener("click", function(){ openPicker(0); });
+$("slot-b").addEventListener("click", function(){ openPicker(1); });
+$("search").addEventListener("input", function(){ state.query = this.value.trim(); renderResults(); });
+$("picker-search").addEventListener("input", function(){ renderPicker(this.value.trim()); });
+$("btn-kbd").addEventListener("click", function(){
+  var kb = $("keyboard"), open = kb.classList.toggle("open");
+  this.setAttribute("aria-expanded", String(open));
+  if(open){ var f = kb.querySelector("button"); if(f) f.focus({preventScroll:true}); }
+});
+
+/* ---------- D-pad / keyboard navigation (glasses + desktop) ---------- */
+function focusables(){
+  return Array.prototype.slice.call(
+    document.querySelectorAll("button, input")
+  ).filter(function(el){
+    return el.offsetParent !== null && !el.disabled;
+  });
+}
+function moveFocus(dir){
+  var els = focusables();
+  if(!els.length) return;
+  var cur = document.activeElement;
+  if(els.indexOf(cur) === -1){ els[0].focus(); return; }
+  var r = cur.getBoundingClientRect();
+  var cx = r.left + r.width/2, cy = r.top + r.height/2;
+  var best = null, bestScore = Infinity;
+  els.forEach(function(el){
+    if(el === cur) return;
+    var b = el.getBoundingClientRect();
+    var bx = b.left + b.width/2, by = b.top + b.height/2;
+    var dx = bx - cx, dy = by - cy;
+    var primary, secondary;
+    if(dir==="down"){ if(dy <= 4) return; primary = dy; secondary = Math.abs(dx); }
+    else if(dir==="up"){ if(dy >= -4) return; primary = -dy; secondary = Math.abs(dx); }
+    else if(dir==="right"){ if(dx <= 4) return; primary = dx; secondary = Math.abs(dy); }
+    else { if(dx >= -4) return; primary = -dx; secondary = Math.abs(dy); }
+    var score = primary + secondary * 2.2;
+    if(score < bestScore){ bestScore = score; best = el; }
+  });
+  if(best){
+    best.focus({preventScroll:true});
+    best.scrollIntoView({block:"nearest", behavior:"smooth"});
+  }
+}
+document.addEventListener("keydown", function(e){
+  var inInput = document.activeElement && document.activeElement.tagName === "INPUT";
+  if(e.key === "Escape" || (e.key === "Backspace" && !inInput)){
+    if(state.stack.length > 1){ e.preventDefault(); goBack(); }
+    return;
+  }
+  var dirs = {ArrowDown:"down",ArrowUp:"up",ArrowRight:"right",ArrowLeft:"left"};
+  if(dirs[e.key]){
+    if(inInput && (e.key==="ArrowLeft" || e.key==="ArrowRight")) return; /* caret */
+    e.preventDefault();
+    moveFocus(dirs[e.key]);
+  }
+});
+
+/* ---------- init ---------- */
+buildKeyboard();
+renderFilters();
+renderResults();
+renderCompare();
+$("btn-identify").focus({preventScroll:true});
+</script>
+</body>
+</html>
