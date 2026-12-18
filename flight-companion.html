@@ -113,11 +113,17 @@
   .ctl.primary.stop { background: #5b1a1a; border-color: #f87171; }
   .lap {
     display: flex; justify-content: space-between; gap: 12px;
+    width: 100%; text-align: left; font: inherit; color: #fff; cursor: pointer;
     font-size: 29px; padding: 10px 16px; margin-bottom: 8px;
     background: #101820; border: 2px solid #243242; border-radius: 16px;
     font-variant-numeric: tabular-nums;
   }
   .lap .n { color: #7dd3fc; font-weight: 750; }
+  .lap.focused, .entry.focused {
+    border-color: #38bdf8; background: #0c2a3f;
+    box-shadow: 0 0 0 3px #38bdf8 inset; outline: none;
+  }
+  .listpos { font-size: 26px; color: #7e93a8; text-align: center; padding: 2px 4px 6px; flex: 0 0 auto; }
   .empty { font-size: 28px; color: #7e93a8; text-align: center; padding: 14px 8px; }
 
   /* Maintenance */
@@ -154,6 +160,7 @@
   .result span { color: #34d399; }
   .entry {
     display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    width: 100%; text-align: left; font: inherit; color: #fff; cursor: pointer;
     font-size: 28px; padding: 10px 16px; margin-bottom: 8px;
     background: #101820; border: 2px solid #243242; border-radius: 16px;
     font-variant-numeric: tabular-nums;
@@ -218,8 +225,9 @@
       <button class="ctl" id="btn-reset">Reset</button>
       <button class="ctl" id="btn-clearlaps">Clear Laps</button>
     </div>
+    <div class="listpos" id="lap-pos"></div>
     <div class="scroll" id="lap-list"></div>
-    <div class="hint"><b>↑ ↓</b> move &nbsp;·&nbsp; <b>Enter</b> press &nbsp;·&nbsp; <b>Esc</b> back</div>
+    <div class="hint"><b>↑ ↓</b> move / scroll legs &nbsp;·&nbsp; <b>Enter</b> press &nbsp;·&nbsp; <b>Esc</b> back</div>
   </section>
 
   <!-- MAINTENANCE -->
@@ -254,9 +262,10 @@
       <div class="result" id="log-result">Flight time <span>0.0 h</span></div>
       <button class="item" id="btn-add" style="justify-content:center">Add to list</button>
     </div>
+    <div class="listpos" id="entry-pos"></div>
     <div class="scroll" id="entry-list"></div>
     <div class="total" id="log-total">Total <span>0.0 h</span></div>
-    <div class="hint"><b>↑ ↓</b> adjust 0.1 &nbsp;·&nbsp; <b>← →</b> move &nbsp;·&nbsp; <b>Enter</b> next</div>
+    <div class="hint"><b>↑ ↓</b> adjust 0.1 / scroll entries &nbsp;·&nbsp; <b>← →</b> move &nbsp;·&nbsp; <b>Enter</b> next</div>
   </section>
 
 </div>
@@ -278,9 +287,15 @@
   var focusables = {
     home: function () { return Array.prototype.slice.call(document.querySelectorAll("#home-list .item")); },
     checklist: function () { return Array.prototype.slice.call(document.querySelectorAll("#ck-list .check, #ck-list .reset-item")); },
-    timer: function () { return [$("btn-start"), $("btn-lap"), $("btn-reset"), $("btn-clearlaps")]; },
+    timer: function () {
+      return [$("btn-start"), $("btn-lap"), $("btn-reset"), $("btn-clearlaps")]
+        .concat(Array.prototype.slice.call(document.querySelectorAll("#lap-list .lap")));
+    },
     maintenance: function () { return Array.prototype.slice.call(document.querySelectorAll("#mx-list .card")); },
-    log: function () { return [$("field-start"), $("field-end"), $("btn-add")]; }
+    log: function () {
+      return [$("field-start"), $("field-end"), $("btn-add")]
+        .concat(Array.prototype.slice.call(document.querySelectorAll("#entry-list .entry")));
+    }
   };
   function current() { return stack[stack.length - 1]; }
 
@@ -332,7 +347,8 @@
     if (!el) return;
     if (name === "log") {
       if (focusIdx.log < 2) { focusIdx.log += 1; paintFocus(); }
-      else addEntry();
+      else if (focusIdx.log === 2) addEntry();
+      /* Enter on a log entry is a no-op: entries are for reading/scrolling. */
       return;
     }
     el.click();
@@ -473,18 +489,34 @@
   function paintLaps() {
     var list = $("lap-list");
     list.innerHTML = "";
+    var pos = $("lap-pos");
     if (!timer.laps.length) {
       list.innerHTML = '<div class="empty">No legs yet — press Lap at each landing.</div>';
+      if (pos) pos.textContent = "";
       return;
     }
-    timer.laps.forEach(function (lap, i) {
-      var d = document.createElement("div");
-      d.className = "lap";
-      d.innerHTML = '<span class="n">Leg ' + (i + 1) + '</span><span>' + fmt(lap.leg) +
-        ' · ' + (lap.leg / 3600000).toFixed(1) + ' h</span><span>Σ ' + fmt(lap.total) + '</span>';
-      list.appendChild(d);
-    });
-    list.scrollTop = list.scrollHeight;
+    /* Newest leg first, so the latest landing is always visible; every
+       leg is a focusable button, so ArrowDown past Clear Laps walks
+       through the legs and scrolls the list (Neural Band included). */
+    for (var r = timer.laps.length - 1; r >= 0; r--) {
+      (function (i) {
+        var lap = timer.laps[i];
+        var d = document.createElement("button");
+        d.className = "lap";
+        d.innerHTML = '<span class="n">Leg ' + (i + 1) + '</span><span>' + fmt(lap.leg) +
+          ' · ' + (lap.leg / 3600000).toFixed(1) + ' h</span><span>Σ ' + fmt(lap.total) + '</span>';
+        d.addEventListener("click", function () {
+          focusIdx.timer = 4 + (timer.laps.length - 1 - i);
+          paintFocus();
+        });
+        list.appendChild(d);
+      })(r);
+    }
+    if (pos) {
+      pos.textContent = timer.laps.length + (timer.laps.length === 1 ? " leg" : " legs") +
+        " · newest first · ↓ past Clear Laps to scroll";
+    }
+    list.scrollTop = 0;
   }
   $("btn-start").addEventListener("click", function () {
     if (timer.startedAt) { timer.accumulated = elapsedMs(Date.now()); timer.startedAt = null; }
@@ -684,18 +716,34 @@
       : '<span class="bad">End is before start</span>';
     var list = $("entry-list");
     list.innerHTML = "";
+    var pos = $("entry-pos");
     if (!logState.entries.length) {
       list.innerHTML = '<div class="empty">No entries yet.</div>';
+      if (pos) pos.textContent = "";
     } else {
-      logState.entries.forEach(function (e) {
-        var d = document.createElement("div");
-        d.className = "entry";
-        d.innerHTML = "<span></span><span><b>" + e.hours.toFixed(1) + " h</b></span>";
-        d.querySelector("span").textContent =
-          e.date + " — " + e.start.toFixed(1) + " → " + e.end.toFixed(1) + " =";
-        list.appendChild(d);
-      });
-      list.scrollTop = list.scrollHeight;
+      /* Newest entry first; entries are focusable so ArrowDown past
+         Add to list scrolls through them. */
+      for (var r = logState.entries.length - 1; r >= 0; r--) {
+        (function (i) {
+          var e = logState.entries[i];
+          var d = document.createElement("button");
+          d.className = "entry";
+          d.innerHTML = "<span></span><span><b>" + e.hours.toFixed(1) + " h</b></span>";
+          d.querySelector("span").textContent =
+            e.date + " — " + e.start.toFixed(1) + " → " + e.end.toFixed(1) + " =";
+          d.addEventListener("click", function () {
+            focusIdx.log = 3 + (logState.entries.length - 1 - i);
+            paintFocus();
+          });
+          list.appendChild(d);
+        })(r);
+      }
+      if (pos) {
+        pos.textContent = logState.entries.length +
+          (logState.entries.length === 1 ? " entry" : " entries") +
+          " · newest first · ↓ past Add to scroll";
+      }
+      list.scrollTop = 0;
     }
     var total = logState.entries.reduce(function (a, e) { return a + e.hours; }, 0);
     $("log-total").innerHTML = "Total <span>" + round1(total).toFixed(1) + " h</span> · " +
