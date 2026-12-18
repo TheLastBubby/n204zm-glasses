@@ -517,12 +517,14 @@
   var MX_DEFAULTS = {
     updated: "2026-12-18",
     hobbs: 1305.4,
-    hundredHour: { dueHobbs: 1310.6, lastDoneHobbs: 1210.6 },
-    transponder: { lastDone: "2026-12-18", nextDue: "2028-12-31" },
-    pitotStatic: { lastDone: "2026-12-18", nextDue: "2028-12-31" },
-    oil: { filter: "Rotax 825016", quantity: "~3 L", note: "Change with 100-hour" },
+    hundredHour: { dueHobbs: 1310.6, lastDoneHobbs: 1210.6, lastDone: "2026-09-30" },
+    annual: { lastDone: "2026-01-28", nextDue: "2027-01-31" },
+    transponder: { lastDone: "2026-12-17", nextDue: "2028-12-31" },
+    pitotStatic: { lastDone: "2026-12-17", nextDue: "2028-12-31" },
+    oil: { dueHobbs: 1311.0, lastDoneHobbs: 1277.7, lastDone: "2026-11-13",
+           filter: "Rotax 825016", quantity: "~3 L", note: "Change with 100-hour" },
     sparkPlugs: "NGK DCPR7E only (never DCPR8E on the 80 hp 912 UL)",
-    notes: ""
+    notes: "AOA indicator inop — verified acceptable as noted (closed squawk)"
   };
   function daysUntil(iso) {
     var now = new Date(); now.setHours(0, 0, 0, 0);
@@ -565,7 +567,7 @@
       if (typeof data[k] === "string") out[k] = data[k];
     });
     out.hobbs = num(data.hobbs, out.hobbs);
-    ["hundredHour", "transponder", "pitotStatic", "oil"].forEach(function (k) {
+    ["hundredHour", "annual", "transponder", "pitotStatic", "oil"].forEach(function (k) {
       if (data[k] && typeof data[k] === "object") {
         for (var f in out[k]) {
           if (typeof out[k][f] === "number") out[k][f] = num(data[k][f], out[k][f]);
@@ -581,34 +583,58 @@
          "<br>Next due <b>" + esc(fmtDate(item.nextDue)) + "</b>" +
          "<br>" + dueLine(item.nextDue) };
   }
-  function renderMaintenance(mx) {
-    var remaining = Math.round((mx.hundredHour.dueHobbs - mx.hobbs) * 10) / 10;
-    var remLine, remDot;
-    if (remaining < 0) {
-      remLine = '<span class="bad">OVERDUE by ' + Math.abs(remaining).toFixed(1) + " hours</span>";
-      remDot = "red";
-    } else if (remaining === 0) {
-      remLine = '<span class="bad">Due now</span>';
-      remDot = "red";
-    } else if (remaining <= 2.0) {
-      remLine = '<span class="warn">' + remaining.toFixed(1) + " hours remaining</span>";
-      remDot = "amber";
+  /* Hobbs-based remaining: red at/past due, amber within 2.0 h. */
+  function hobbsRemaining(dueHobbs, hobbs, unit) {
+    var rem = Math.round((dueHobbs - hobbs) * 10) / 10;
+    if (rem < 0) return { dot: "red",
+      line: '<span class="bad">OVERDUE by ' + Math.abs(rem).toFixed(1) + " " + unit + "</span>" };
+    if (rem === 0) return { dot: "red", line: '<span class="bad">Due now</span>' };
+    if (rem <= 2.0) return { dot: "amber",
+      line: '<span class="warn">' + rem.toFixed(1) + " " + unit + " remaining</span>" };
+    return { dot: "", line: rem.toFixed(1) + " " + unit + " remaining" };
+  }
+  function annualCard(annual) {
+    var d = daysUntil(annual.nextDue), dot, line;
+    if (isNaN(d)) { dot = ""; line = ""; }
+    else if (d < 0) {
+      dot = "red";
+      line = '<span class="bad">OVERDUE by ' + Math.abs(d).toLocaleString("en-US") +
+        (Math.abs(d) === 1 ? " day" : " days") + "</span>";
+    } else if (d === 0) {
+      dot = "amber"; line = '<span class="warn">Due TODAY</span>';
+    } else if (d <= 45) {
+      dot = "amber";
+      line = '<span class="warn">' + d.toLocaleString("en-US") +
+        (d === 1 ? " day" : " days") + " remaining</span>";
     } else {
-      remLine = remaining.toFixed(1) + " hours remaining";
-      remDot = "";
+      dot = "";
+      line = d.toLocaleString("en-US") + " days remaining";
     }
-    var oilLines = "Filter <b>" + esc(mx.oil.filter) + "</b><br>" + esc(mx.oil.quantity) + " oil";
+    return { dot: dot, t: "Annual Inspection",
+      d: "Last done <b>" + esc(fmtDate(annual.lastDone)) + "</b>" +
+         "<br>Next due <b>" + esc(fmtDate(annual.nextDue)) + "</b>" +
+         (line ? "<br>" + line : "") };
+  }
+  function renderMaintenance(mx) {
+    var hundred = hobbsRemaining(mx.hundredHour.dueHobbs, mx.hobbs, "hours");
+    var oil = hobbsRemaining(mx.oil.dueHobbs, mx.hobbs, "h");
+    var oilLines = "Due at Hobbs <b>" + mx.oil.dueHobbs.toFixed(1) + "</b> (" + oil.line + ")" +
+      "<br>Last done <b>" + esc(fmtDate(mx.oil.lastDone)) + "</b> at " +
+      mx.oil.lastDoneHobbs.toFixed(1) +
+      "<br>Filter <b>" + esc(mx.oil.filter) + "</b> · " + esc(mx.oil.quantity) + " oil";
     if (mx.oil.note) oilLines += "<br>" + esc(mx.oil.note);
     var cards = [
       { dot: "", t: "Current Hobbs",
         d: "<b>" + mx.hobbs.toFixed(1) + "</b>" },
-      { dot: remDot, t: "100-Hour Inspection",
+      { dot: hundred.dot, t: "100-Hour Inspection",
         d: "Due at Hobbs <b>" + mx.hundredHour.dueHobbs.toFixed(1) + "</b>" +
-           "<br>Last done " + mx.hundredHour.lastDoneHobbs.toFixed(1) +
-           "<br>" + remLine },
+           "<br>Last done <b>" + esc(fmtDate(mx.hundredHour.lastDone)) + "</b> at " +
+           mx.hundredHour.lastDoneHobbs.toFixed(1) +
+           "<br>" + hundred.line },
+      annualCard(mx.annual),
       checkCard("Transponder Check", "14 CFR 91.413", mx.transponder),
       checkCard("Pitot / Static Check", "14 CFR 91.411", mx.pitotStatic),
-      { dot: "", t: "Oil Change", d: oilLines },
+      { dot: oil.dot, t: "Oil Change", d: oilLines },
       { dot: "", t: "Spark Plugs", d: esc(mx.sparkPlugs) }
     ];
     if (mx.notes) cards.push({ dot: "amber", t: "Notes", d: esc(mx.notes) });
