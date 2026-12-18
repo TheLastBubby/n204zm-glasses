@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>G5-Style Flight Display</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #000;
+    color: #f2f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #22d3ee; outline-offset: 2px;
+  }
+
+  #wrap { max-width: 640px; margin: 0 auto; padding: 0 6px; }
+
+  /* Persistent safety banner */
+  #banner {
+    background: #f5b301; color: #111;
+    font-weight: 800; text-align: center;
+    font-size: clamp(13px, 3.4vw, 17px);
+    letter-spacing: .02em;
+    padding: 7px 8px;
+    border-bottom: 3px solid #d43a2f;
+    line-height: 1.2;
+  }
+
+  /* Status bar */
+  #status {
+    display: flex; gap: 6px; align-items: center; justify-content: space-between;
+    padding: 5px 4px; font-size: clamp(11px, 3.2vw, 13px); font-weight: 600; color: #c9d4dc;
+    min-height: 30px; white-space: nowrap;
+  }
+  #status .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#5b6b76; margin-right:5px; vertical-align: 0; }
+  #status .dot.ok { background:#2ee66b; }
+  #status .dot.warn { background:#f5b301; }
+  #status .dot.err { background:#ff5147; }
+  #demoBadge {
+    display:none; background:#7c3aed; color:#fff; font-weight:800;
+    padding:2px 8px; border-radius:4px; letter-spacing:.06em; font-size:12px;
+  }
+  #demoBadge.on { display:inline-block; }
+  #offsetReadout { color:#8fa3b0; font-weight:600; white-space:nowrap; }
+
+  /* Stage */
+  #stage { position: relative; }
+  canvas#pfd {
+    display:block; width:100%; height:auto; background:#000; border-radius:6px;
+    /* keep banner + status + canvas + controls inside a 600px-tall display */
+    max-width: calc((100dvh - 132px) * 1.2);
+    margin: 0 auto;
+  }
+
+  #toast {
+    position:absolute; left:50%; bottom:70px; transform:translateX(-50%);
+    max-width:92%; background:rgba(10,16,22,.94); color:#fff;
+    border:1px solid #22d3ee; border-radius:8px;
+    padding:10px 14px; font-size:15px; font-weight:600; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:5;
+  }
+  #toast.show { opacity:1; }
+
+  /* Control bar */
+  #controls {
+    display:grid; grid-template-columns: repeat(4, 1fr); gap:6px;
+    padding:6px 0 8px;
+  }
+  #controls button, .menuBtn, .bigBtn, .stepBtn {
+    background:#16212b; color:#fff; border:1px solid #33505f;
+    border-radius:8px; min-height:48px; padding:6px 4px;
+    font-size:15px; font-weight:700; line-height:1.15;
+  }
+  #controls button:active, .menuBtn:active, .bigBtn:active { background:#1f3444; }
+  #controls button.primary { background:#0b5cad; border-color:#2e9be6; }
+  #controls button.on { background:#7c3aed; border-color:#a78bfa; }
+
+  /* Startup screen */
+  #startup {
+    background:#0a1118; border:1px solid #33505f; border-radius:10px;
+    padding:18px 18px 16px; margin-top:2px;
+  }
+  #startup h1 { font-size:26px; margin:0 0 4px; line-height:1.15; }
+  #startup .sub { color:#f5b301; font-weight:800; font-size:16px; margin:0 0 12px; }
+  #startup ul { margin:0 0 14px; padding-left:20px; font-size:16px; line-height:1.45; color:#e6edf2; }
+  #startup li { margin-bottom:8px; }
+  #startup b.k { color:#22d3ee; }
+  .bigBtn { width:100%; background:#0b5cad; border-color:#2e9be6; font-size:19px; min-height:58px; }
+  #startup .hint { text-align:center; color:#8fa3b0; font-size:13px; margin:10px 0 0; }
+
+  /* Overlays: menu + altimeter */
+  .overlay {
+    position:fixed; inset:0; z-index:6;
+    background:rgba(0,0,0,.78);
+    display:none; align-items:flex-start; justify-content:center;
+    padding:58px 14px 14px;
+  }
+  .overlay.open { display:flex; }
+  .panel {
+    background:#0d161f; border:1px solid #33505f; border-radius:12px;
+    width:min(440px, 100%); max-height:calc(100dvh - 76px); overflow:auto; padding:14px;
+  }
+  .panel h2 { margin:0 0 10px; font-size:21px; }
+  .menuBtn { display:block; width:100%; text-align:left; margin-bottom:7px; padding:8px 14px; font-size:17px; }
+  .menuBtn small { display:block; font-size:13px; font-weight:500; color:#9db4c2; margin-top:2px; }
+  .menuBtn:focus-visible, #controls button:focus-visible { outline:3px solid #22d3ee; outline-offset:1px; }
+  #diagLine { color:#9db4c2; font-size:13px; line-height:1.5; margin:10px 2px 2px; overflow-wrap:anywhere; }
+
+  #altValue { font-size:52px; font-weight:800; text-align:center; line-height:1.1; }
+  #altDetail { text-align:center; color:#c9d4dc; font-size:15px; margin:4px 0 14px; line-height:1.5; }
+  .stepRow { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .stepBtn { font-size:17px; min-height:52px; }
+
+  /* Extra explainer: only where there's room (not on the 600x600 glasses) */
+  #explainer { display:none; padding: 18px 8px 34px; color:#c9d4dc; font-size:15px; line-height:1.55; }
+  #explainer h2 { color:#fff; font-size:19px; margin:18px 0 6px; }
+  #explainer p { margin:0 0 8px; }
+  @media (min-height: 760px) {
+    html:not([data-hatch-target="display_glasses"]) #explainer { display:block; }
+  }
+  html[data-hatch-target="display_glasses"] #wrap { max-width:600px; padding:0; }
+  html[data-hatch-target="display_glasses"] #explainer { display:none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="banner" role="alert">NOT A FLIGHT INSTRUMENT — GPS / PHONE SENSORS ONLY</div>
+
+  <div id="status" aria-live="polite">
+    <span><span class="dot" id="gpsDot"></span><span id="gpsStatus">GPS off</span></span>
+    <span id="demoBadge">DEMO</span>
+    <span><span class="dot" id="oriDot"></span><span id="oriStatus">Orientation off</span></span>
+    <span id="offsetReadout"></span>
+  </div>
+
+  <!-- Startup / acknowledgement -->
+  <section id="startup" aria-labelledby="startupTitle">
+    <h1 id="startupTitle">G5-style display, phone sensors</h1>
+    <p class="sub">Read this before you start it.</p>
+    <ul>
+      <li>This is <b>not a flight instrument</b> and is not a substitute for the panel. Never fly by it.</li>
+      <li>The left tape is <b class="k">GS — GPS groundspeed</b>, not airspeed. In wind it will read very differently from your ASI.</li>
+      <li>Altitude is <b class="k">GPS altitude</b> in feet MSL. It is noisy and can be off by 50–150 ft or more.</li>
+      <li>The attitude ball follows <b class="k">device orientation</b>. It only approximates aircraft attitude if the <b>phone is mounted fixed in the cockpit</b> and you tap <b>Calibrate Level</b> on the ground. On worn glasses it tracks your head, not the airplane.</li>
+      <li>Heading is <b class="k">GPS track</b> and disappears below 3 kt groundspeed.</li>
+    </ul>
+    <button class="bigBtn" id="ackBtn">I understand — continue</button>
+    <p class="hint">Neural Band / keyboard: swipe or Arrow keys to move, pinch or Enter to select, Escape to go back.</p>
+  </section>
+
+  <!-- PFD -->
+  <div id="pfdWrap" hidden>
+    <div id="stage">
+      <canvas id="pfd" width="600" height="500" aria-label="Flight display: attitude ball with groundspeed tape on the left, GPS altitude tape and vertical speed on the right, GPS track strip at the bottom"></canvas>
+      <div id="toast" role="status"></div>
+
+      <div class="overlay" id="menuOverlay" role="dialog" aria-label="Menu">
+        <div class="panel">
+          <h2>Menu</h2>
+          <button class="menuBtn" data-action="start">Start Sensors<small>GPS position, speed, altitude + device orientation</small></button>
+          <button class="menuBtn" data-action="retry">Retry Sensors<small>Re-request GPS + motion from a fresh press — use after a permission denial</small></button>
+          <button class="menuBtn" data-action="calibrate">Calibrate Level<small>Set current phone position as zero pitch / roll — do this on the ground, mounted</small></button>
+          <button class="menuBtn" data-action="altimeter">Set Altimeter<small>Dial a correction offset applied to GPS altitude</small></button>
+          <button class="menuBtn" data-action="demo" id="demoMenuBtn">Demo Mode<small>Simulated flight — test the layout on the ground, no sensors needed</small></button>
+          <button class="menuBtn" data-action="startup">Back to Startup Screen<small>Shows the safety briefing again</small></button>
+          <button class="menuBtn" data-action="close">Close Menu</button>
+          <p id="diagLine" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="overlay" id="altOverlay" role="dialog" aria-label="Set altimeter correction">
+        <div class="panel">
+          <h2>Altimeter correction</h2>
+          <div id="altValue">+0 ft</div>
+          <div id="altDetail"></div>
+          <div class="stepRow">
+            <button class="stepBtn" data-step="-100">−100</button>
+            <button class="stepBtn" data-step="-10">−10</button>
+            <button class="stepBtn" data-step="10">+10</button>
+            <button class="stepBtn" data-step="100">+100</button>
+          </div>
+          <button class="bigBtn" id="altDone">Done</button>
+          <p class="hint" style="text-align:center;color:#8fa3b0;font-size:13px;margin:10px 0 0">Arrow Up / Down adjusts by 10 ft. Enter or Escape finishes.</p>
+        </div>
+      </div>
+    </div>
+
+    <nav id="controls" aria-label="Display controls">
+      <button id="menuBtn">Menu</button>
+      <button id="startBtn" class="primary">Start Sensors</button>
+      <button id="calBtn">Calibrate Level</button>
+      <button id="demoBtn">Demo Mode</button>
+    </nav>
+  </div>
+
+  <section id="explainer">
+    <h2>How to use it</h2>
+    <p><b>Mount the phone fixed</b> in the cockpit, screen facing you, top edge up. On the ground, parked level, tap <b>Calibrate Level</b> — that position becomes zero pitch and roll, and it is remembered on this device. If you move the mount, recalibrate.</p>
+    <p><b>Start Sensors</b> asks for location and motion permission. GPS gives groundspeed, GPS altitude, and track; the phone's orientation sensors drive the attitude ball. On a desktop browser with no GPS or orientation sensors, use <b>Demo Mode</b> to see the layout move. If GPS permission is denied, press <b>Retry Sensors</b> (in the menu, or the relabeled start button) to request it again from a fresh press; the menu also shows a diagnostics line with the last GPS error code and fix age.</p>
+    <h2>What each tape means</h2>
+    <p><b>GS (left)</b> is GPS groundspeed in knots — not indicated airspeed. <b>GPS ALT (right)</b> is GPS altitude in feet MSL, rounded to the nearest 10 ft; use <b>Set Altimeter</b> in the menu to dial in a correction if you know the local offset. <b>VS (far right)</b> is vertical speed in feet per minute, derived from GPS altitude change over about 3 seconds, so it lags and is approximate. The bottom strip is <b>GPS track</b> in degrees and blanks below 3 kt.</p>
+    <p>None of this is certified, calibrated, or redundant. It is a glanceable toy next to real instruments — the panel always wins.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- persistent settings (this device only) ---------- */
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem("g5pfd." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem("g5pfd." + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var cal = store.get("cal", null);               // {beta, gamma} or null
+  var altOffset = store.get("altOffset", 0);      // feet, applied to GPS altitude
+  if (typeof altOffset !== "number" || !isFinite(altOffset)) altOffset = 0;
+
+  /* ---------- state ---------- */
+  var screen = "startup";                          // startup | pfd | menu | altimeter
+  var navStack = ["startup"];
+  var demo = false;
+  var sensorsStarted = false;
+  var orientationLive = false;
+  var lastBeta = null, lastGamma = null;
+  var gpsAccuracyM = null;
+  var lastGpsError = null;   // {code, name, message, source: "watch"|"getCurrent"}
+  var lastFixAt = null;      // Date.now() of last GPS fix
+  var pendingStart = null;   // start request awaiting first GPS callback
+  var fallbackUsed = false;  // getCurrentPosition fallback already tried for this denial
+  var suppressClickUntil = 0; // Enter-keydown start already handled; swallow the click
+  var rawGpsAltFt = null;                          // uncorrected, for altimeter screen
+
+  var target = { gs: null, alt: null, hdg: null, pitch: null, roll: null, vs: null };
+  var disp   = { gs: null, alt: null, hdg: null, pitch: 0, roll: 0, vs: null };
+  var altSamples = [];                             // {t, alt} for VS derivation
+  var lastSampleAt = 0;
+
+  /* ---------- elements ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var startupEl = $("startup"), pfdWrap = $("pfdWrap");
+  var ackBtn = $("ackBtn"), menuBtn = $("menuBtn"), startBtn = $("startBtn"),
+      calBtn = $("calBtn"), demoBtn = $("demoBtn");
+  var menuOverlay = $("menuOverlay"), altOverlay = $("altOverlay");
+  var gpsDot = $("gpsDot"), gpsStatus = $("gpsStatus"),
+      oriDot = $("oriDot"), oriStatus = $("oriStatus"),
+      demoBadge = $("demoBadge"), offsetReadout = $("offsetReadout");
+  var toastEl = $("toast"), toastTimer = null;
+  var diagEl = $("diagLine");
+
+  function toast(msg, sticky) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    if (!sticky) toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 4200);
+  }
+  function hideToast() { toastEl.classList.remove("show"); }
+
+  function refreshStatus() {
+    demoBadge.className = demo ? "on" : "";
+    offsetReadout.textContent = altOffset !== 0 ? ("ALT corr " + (altOffset > 0 ? "+" : "") + altOffset + " ft") : "";
+    demoBtn.classList.toggle("on", demo);
+    demoBtn.textContent = demo ? "Demo: On" : "Demo Mode";
+    $("demoMenuBtn").firstChild.textContent = demo ? "Demo Mode: On — tap to stop" : "Demo Mode";
+  }
+
+  /* ---------- navigation (history-backed so Back works) ---------- */
+  function renderScreen() {
+    screen = navStack[navStack.length - 1];
+    startupEl.hidden = screen !== "startup";
+    pfdWrap.hidden = screen === "startup";
+    menuOverlay.classList.toggle("open", screen === "menu");
+    altOverlay.classList.toggle("open", screen === "altimeter");
+    if (screen === "startup") ackBtn.focus();
+    else if (screen === "pfd") { /* keep focus where it is unless it was in an overlay */ 
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest(".overlay")) menuBtn.focus();
+    }
+    else if (screen === "menu") { updateDiagnostics(); var f = menuOverlay.querySelector(".menuBtn"); if (f) f.focus(); }
+    else if (screen === "altimeter") { updateAltScreen(); $("altDone").focus(); }
+  }
+  function navigate(next) {
+    if (navStack[navStack.length - 1] === next) { renderScreen(); return; }
+    navStack.push(next);
+    try { history.pushState({ g5: next }, ""); } catch (e) {}
+    renderScreen();
+  }
+  function goBack() {
+    if (navStack.length > 1) { try { history.back(); } catch (e) { navStack.pop(); renderScreen(); } }
+  }
+  window.addEventListener("popstate", function () {
+    if (navStack.length > 1) navStack.pop();
+    renderScreen();
+  });
+
+  ackBtn.addEventListener("click", function () {
+    navigate("pfd");
+    startBtn.focus();
+    toast("Tap Start Sensors for GPS + orientation, or Demo Mode to test on the ground.");
+  });
+
+  /* ---------- sensors ---------- */
+  function setGpsStatus(text, cls) { gpsStatus.textContent = text; gpsDot.className = "dot" + (cls ? " " + cls : ""); }
+  function setOriStatus(text, cls) { oriStatus.textContent = text; oriDot.className = "dot" + (cls ? " " + cls : ""); }
+
+  function onOrientation(e) {
+    if (e.beta === null || e.gamma === null || e.beta === undefined) return;
+    lastBeta = e.beta; lastGamma = e.gamma;
+    if (!orientationLive) { orientationLive = true; setOriStatusDeferred("Orientation live", "ok"); }
+    if (demo) return;
+    var calBeta = cal ? cal.beta : 90;    // default: phone mounted upright
+    var calGamma = cal ? cal.gamma : 0;
+    target.pitch = clamp(e.beta - calBeta, -60, 60);
+    target.roll = clamp(e.gamma - calGamma, -75, 75);
+  }
+
+  function onPosition(pos) {
+    var c = pos.coords;
+    gpsAccuracyM = (typeof c.accuracy === "number") ? c.accuracy : null;
+    setGpsStatus("GPS" + (gpsAccuracyM !== null ? " ±" + Math.round(gpsAccuracyM) + " m" : " fix"),
+                 gpsAccuracyM !== null && gpsAccuracyM > 30 ? "warn" : "ok");
+    if (demo) return;
+    target.gs = (typeof c.speed === "number" && isFinite(c.speed)) ? clamp(c.speed * 1.94384, 0, 250) : null;
+    rawGpsAltFt = (typeof c.altitude === "number" && isFinite(c.altitude)) ? c.altitude * 3.28084 : null;
+    target.alt = rawGpsAltFt !== null ? clamp(rawGpsAltFt + altOffset, -500, 25000) : null;
+    target.hdg = (typeof c.heading === "number" && isFinite(c.heading) && target.gs !== null && target.gs >= 3)
+      ? ((c.heading % 360) + 360) % 360 : null;
+  }
+
+  function gpsErrorName(code) {
+    return code === 1 ? "PERMISSION_DENIED"
+         : code === 2 ? "POSITION_UNAVAILABLE"
+         : code === 3 ? "TIMEOUT" : "UNKNOWN_ERROR";
+  }
+
+  function updateDiagnostics() {
+    if (!diagEl) return;
+    var age = lastFixAt === null ? "never"
+      : Math.max(0, Math.round((Date.now() - lastFixAt) / 1000)) + " s ago";
+    diagEl.textContent = "Diagnostics — Geolocation API: " + (("geolocation" in navigator) ? "yes" : "no")
+      + " · Orientation API: " + ((typeof DeviceOrientationEvent !== "undefined") ? "yes" : "no")
+      + " · Last GPS error: " + (lastGpsError ? lastGpsError.code + " " + lastGpsError.name : "none")
+      + " · Last fix: " + age;
+  }
+  setInterval(function () { if (screen === "menu") updateDiagnostics(); }, 1000);
+
+  // Screen state for a start request is applied only once the first GPS
+  // success/error callback fires — no navigation or history change happens
+  // while the permission request is in flight (Meta Ray-Ban Display rule).
+  function applyPendingStart() {
+    if (!pendingStart || pendingStart.applied) return;
+    pendingStart.applied = true;
+    refreshStatus();
+    startBtn.textContent = lastGpsError && lastGpsError.code === 1 ? "Retry Sensors" : "Sensors On";
+    if (pendingOriStatus) { setOriStatus(pendingOriStatus[0], pendingOriStatus[1]); pendingOriStatus = null; }
+    if (pendingStart.fromMenu && screen === "menu") goBack();
+    updateDiagnostics();
+  }
+  var pendingOriStatus = null;
+  function setOriStatusDeferred(text, cls) {
+    if (pendingStart && !pendingStart.applied) pendingOriStatus = [text, cls];
+    else setOriStatus(text, cls);
+  }
+
+  function onGeoSuccess(pos) {
+    lastFixAt = Date.now();
+    lastGpsError = null;
+    fallbackUsed = false;
+    var wasFallback = pendingStart && pendingStart.fallback && !pendingStart.applied;
+    applyPendingStart();
+    onPosition(pos);
+    updateDiagnostics();
+    if (wasFallback) {
+      // Permission is granted now — switch to continuous updates.
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition(onGeoSuccess, function (err) { onGeoError(err, "watch"); },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 });
+      toast("GPS fix received — sensors on.");
+    }
+  }
+
+  function onGeoError(err, source) {
+    lastGpsError = { code: err.code, name: gpsErrorName(err.code),
+                     message: err.message || "", source: source };
+    if (source === "watch" && err.code === 1) fallbackUsed = false; // fresh denial: retry may fall back once
+    applyPendingStart();
+    setGpsStatus("GPS err " + err.code + " " + (err.code === 1 ? "DENIED" : err.code === 3 ? "TIMEOUT" : "NO FIX"), "err");
+    if (err.code === 1) startBtn.textContent = "Retry Sensors";
+    toast("GPS error " + err.code + " " + lastGpsError.name
+      + (lastGpsError.message ? " — " + lastGpsError.message : "")
+      + ". Press Retry Sensors to request again, or use Demo Mode.", true);
+    updateDiagnostics();
+  }
+
+  var watchId = null, orientationListening = false;
+
+  // Meta Ray-Ban Display: sensor permission requests must fire synchronously
+  // inside the Enter/click gesture, geolocation first, with no awaits,
+  // timers, or history/screen changes before it.
+  function startSensors(isRetry) {
+    var useFallback = !!(isRetry && lastGpsError && lastGpsError.code === 1
+                         && lastGpsError.source === "watch" && !fallbackUsed);
+    var geoOptions = { enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 };
+    var hasGeo = "geolocation" in navigator;
+
+    // 1) Geolocation FIRST, synchronously in the gesture handler.
+    if (hasGeo) {
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+      if (useFallback) {
+        fallbackUsed = true;
+        navigator.geolocation.getCurrentPosition(onGeoSuccess,
+          function (err) { onGeoError(err, "getCurrent"); }, geoOptions);
+      } else {
+        watchId = navigator.geolocation.watchPosition(onGeoSuccess,
+          function (err) { onGeoError(err, "watch"); }, geoOptions);
+      }
+    }
+
+    // 2) Motion/orientation permission in the SAME gesture — never awaited
+    //    before geolocation.
+    var oriPromise = null, motionPromise = null;
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") {
+      try { oriPromise = DeviceOrientationEvent.requestPermission(); } catch (e) { oriPromise = null; }
+    }
+    if (typeof DeviceMotionEvent !== "undefined" &&
+        typeof DeviceMotionEvent.requestPermission === "function") {
+      try { motionPromise = DeviceMotionEvent.requestPermission(); } catch (e) { motionPromise = null; }
+    }
+
+    // 3) Internal state only — screen updates wait for the GPS callback.
+    if (demo) {
+      demo = false;
+      target.gs = target.alt = target.hdg = target.pitch = target.roll = target.vs = null;
+      disp.gs = disp.alt = disp.hdg = disp.vs = null;
+      altSamples = [];
+    }
+    sensorsStarted = true;
+    pendingStart = { fromMenu: screen === "menu", applied: false, fallback: useFallback };
+
+    function listenOrientation() {
+      if (!orientationListening) {
+        window.addEventListener("deviceorientation", onOrientation, true);
+        orientationListening = true;
+      }
+      setOriStatusDeferred("Orientation starting…", "warn");
+      setTimeout(function () {
+        if (!orientationLive) {
+          setOriStatusDeferred("Orientation: no data", "err");
+          if (!pendingStart || pendingStart.applied) {
+            toast("No orientation data from this device — the attitude ball needs a phone. Tapes still work; or try Demo Mode.");
+          }
+        }
+      }, 3500);
+    }
+    if (oriPromise) {
+      oriPromise.then(function (res) {
+        if (res === "granted") listenOrientation();
+        else {
+          setOriStatusDeferred("Orientation denied", "err");
+          if (!pendingStart || pendingStart.applied) {
+            toast("Motion permission denied — allow Motion & Orientation access for this page, then press Retry Sensors.", true);
+          }
+        }
+      }).catch(function () {
+        setOriStatusDeferred("Orientation denied", "err");
+        if (!pendingStart || pendingStart.applied) {
+          toast("Motion permission was not granted — check browser settings, or use Demo Mode.", true);
+        }
+      });
+    } else if (typeof DeviceOrientationEvent !== "undefined") {
+      listenOrientation();
+    } else {
+      setOriStatusDeferred("Orientation unavailable", "err");
+    }
+    if (motionPromise && motionPromise.catch) motionPromise.catch(function () {});
+
+    if (!hasGeo) {
+      onGeoError({ code: 2, message: "Geolocation API not available in this browser." }, "watch");
+    }
+  }
+
+  /* ---------- calibration ---------- */
+  function calibrate() {
+    if (demo) { toast("Turn Demo Mode off first — calibration captures the real phone position."); return; }
+    if (lastBeta === null) {
+      toast("No orientation data yet — tap Start Sensors, mount the phone fixed, then calibrate level on the ground.", true);
+      return;
+    }
+    cal = { beta: lastBeta, gamma: lastGamma };
+    store.set("cal", cal);
+    target.pitch = 0; target.roll = 0;
+    toast("Level calibrated. Keep the phone fixed in this mount — recalibrate if you move it.");
+  }
+
+  /* ---------- demo mode ---------- */
+  var demoT0 = 0;
+  function setDemo(on) {
+    demo = on;
+    refreshStatus();
+    if (on) {
+      demoT0 = performance.now();
+      altSamples = [];
+      setGpsStatus("GPS demo", "warn");
+      setOriStatus("Orientation demo", "warn");
+      toast("Demo Mode: simulated flight. Not real data.");
+    } else {
+      target.gs = target.alt = target.hdg = target.pitch = target.roll = target.vs = null;
+      disp.gs = disp.alt = disp.hdg = disp.vs = null;
+      altSamples = [];
+      if (sensorsStarted) { setGpsStatus("GPS acquiring…", "warn"); setOriStatus(orientationLive ? "Orientation live" : "Orientation starting…", orientationLive ? "ok" : "warn"); }
+      else { setGpsStatus("GPS off", ""); setOriStatus("Orientation off", ""); }
+      toast("Demo Mode off.");
+    }
+  }
+  function updateDemo(now) {
+    var t = (now - demoT0) / 1000;
+    target.gs = 94 + 14 * Math.sin(t * 0.11) + 4 * Math.sin(t * 0.53);
+    target.alt = clamp(4200 + 300 * Math.sin(t * 0.045) + altOffset, 0, 20000);
+    target.vs = 300 * 0.045 * Math.cos(t * 0.045) * 60;
+    target.hdg = ((128 + 55 * Math.sin(t * 0.05)) % 360 + 360) % 360;
+    target.pitch = 3.5 + 4.5 * Math.sin(t * 0.21);
+    target.roll = 16 * Math.sin(t * 0.16) + 5 * Math.sin(t * 0.47);
+  }
+
+  /* ---------- altimeter ---------- */
+  function updateAltScreen() {
+    $("altValue").textContent = (altOffset > 0 ? "+" : "") + altOffset + " ft";
+    var gpsTxt = rawGpsAltFt !== null ? Math.round(rawGpsAltFt / 10) * 10 + " ft" : "no GPS altitude yet";
+    var corrTxt = rawGpsAltFt !== null ? Math.round((rawGpsAltFt + altOffset) / 10) * 10 + " ft" : "—";
+    $("altDetail").innerHTML = "GPS altitude: " + gpsTxt + "<br>Displayed GPS ALT: <b>" + corrTxt + "</b>";
+  }
+  function adjustAlt(delta) {
+    altOffset = clamp(altOffset + delta, -2000, 2000);
+    store.set("altOffset", altOffset);
+    if (!demo && rawGpsAltFt !== null) target.alt = clamp(rawGpsAltFt + altOffset, -500, 25000);
+    refreshStatus();
+    updateAltScreen();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".stepBtn"), function (b) {
+    b.addEventListener("click", function () { adjustAlt(parseInt(b.getAttribute("data-step"), 10)); });
+  });
+  $("altDone").addEventListener("click", goBack);
+
+  /* ---------- controls & menu ---------- */
+  menuBtn.addEventListener("click", function () { navigate("menu"); });
+  startBtn.addEventListener("click", function () {
+    if (Date.now() < suppressClickUntil) return;
+    startSensors(startBtn.textContent.indexOf("Retry") === 0);
+  });
+  calBtn.addEventListener("click", calibrate);
+  demoBtn.addEventListener("click", function () { setDemo(!demo); });
+
+  Array.prototype.forEach.call(menuOverlay.querySelectorAll(".menuBtn"), function (b) {
+    b.addEventListener("click", function () {
+      var a = b.getAttribute("data-action");
+      if (a === "close") { goBack(); return; }
+      if (a === "startup") {
+        // unwind to the startup screen
+        navStack = ["startup"];
+        try { history.pushState({ g5: "startup" }, ""); } catch (e) {}
+        renderScreen();
+        return;
+      }
+      if (a === "altimeter") { navigate("altimeter"); return; }
+      if (a === "start" || a === "retry") {
+        // Synchronous in this gesture; the menu closes only after the
+        // first GPS callback (applyPendingStart) — no history change first.
+        if (Date.now() < suppressClickUntil) return;
+        startSensors(a === "retry");
+        return;
+      }
+      goBack(); // close menu, then act on the PFD
+      setTimeout(function () {
+        if (a === "calibrate") calibrate();
+        else if (a === "demo") setDemo(!demo);
+      }, 60);
+    });
+  });
+
+  /* ---------- keyboard / Neural Band ---------- */
+  function focusablesIn(container) {
+    return Array.prototype.filter.call(
+      container.querySelectorAll("button:not([disabled])"),
+      function (el) { return el.offsetParent !== null; }
+    );
+  }
+  function moveFocus(dir) {
+    var container = screen === "menu" ? menuOverlay
+                  : screen === "altimeter" ? altOverlay
+                  : screen === "startup" ? startupEl
+                  : $("controls");
+    var items = focusablesIn(container);
+    if (!items.length) return;
+    var i = items.indexOf(document.activeElement);
+    i = i === -1 ? 0 : (i + dir + items.length) % items.length;
+    items[i].focus();
+  }
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === "Enter") {
+      var el = document.activeElement;
+      var action = el && el.getAttribute ? el.getAttribute("data-action") : null;
+      if (el === startBtn || action === "start" || action === "retry") {
+        // Meta Ray-Ban Display: request sensors directly in the Enter
+        // keydown gesture; swallow the click the browser fires after.
+        e.preventDefault();
+        suppressClickUntil = Date.now() + 600;
+        startSensors(action === "retry" || (el === startBtn && startBtn.textContent.indexOf("Retry") === 0));
+        return;
+      }
+    }
+    if (k === "Escape" || k === "Backspace") {
+      e.preventDefault();
+      if (screen === "menu" || screen === "altimeter") goBack();
+      else if (screen === "pfd") navigate("menu");
+      return;
+    }
+    if (screen === "altimeter" && (k === "ArrowUp" || k === "ArrowDown")) {
+      e.preventDefault();
+      adjustAlt(k === "ArrowUp" ? 10 : -10);
+      return;
+    }
+    if (k === "ArrowDown" || k === "ArrowRight") { e.preventDefault(); moveFocus(1); }
+    else if (k === "ArrowUp" || k === "ArrowLeft") { e.preventDefault(); moveFocus(-1); }
+    // Enter / Space activate the focused button natively.
+  });
+
+  /* ---------- helpers ---------- */
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function lerpAngle(a, b, f) {
+    var d = ((b - a + 540) % 360) - 180;
+    return ((a + d * f) % 360 + 360) % 360;
+  }
+
+  /* ---------- smoothing + VS derivation ---------- */
+  var lastFrame = performance.now();
+  function step(now) {
+    var dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (demo) updateDemo(now);
+
+    var fTape = 1 - Math.exp(-dt * 3.2);
+    var fAtt = 1 - Math.exp(-dt * 7);
+    ["gs", "alt"].forEach(function (key) {
+      if (target[key] === null) { disp[key] = null; }
+      else if (disp[key] === null) disp[key] = target[key];
+      else disp[key] += (target[key] - disp[key]) * fTape;
+    });
+    if (target.hdg === null) disp.hdg = null;
+    else if (disp.hdg === null) disp.hdg = target.hdg;
+    else disp.hdg = lerpAngle(disp.hdg, target.hdg, fTape);
+
+    if (target.pitch !== null) disp.pitch += (target.pitch - disp.pitch) * fAtt;
+    else disp.pitch += (0 - disp.pitch) * fAtt;
+    if (target.roll !== null) disp.roll += (target.roll - disp.roll) * fAtt;
+    else disp.roll += (0 - disp.roll) * fAtt;
+
+    // Vertical speed: demo supplies it directly; real mode derives it
+    // from GPS altitude change over ~3 s.
+    if (demo) {
+      if (disp.vs === null) disp.vs = target.vs;
+      else disp.vs += (target.vs - disp.vs) * fTape;
+    } else if (target.alt !== null) {
+      if (now - lastSampleAt > 250) {
+        lastSampleAt = now;
+        altSamples.push({ t: now, alt: target.alt });
+        while (altSamples.length && now - altSamples[0].t > 6000) altSamples.shift();
+      }
+      var old = null;
+      for (var i = altSamples.length - 1; i >= 0; i--) {
+        if (now - altSamples[i].t >= 2800) { old = altSamples[i]; break; }
+      }
+      if (old) {
+        var vs = (target.alt - old.alt) / ((now - old.t) / 1000) * 60;
+        vs = clamp(vs, -3000, 3000);
+        if (disp.vs === null) disp.vs = vs;
+        else disp.vs += (vs - disp.vs) * (1 - Math.exp(-dt * 1.6));
+      }
+    } else {
+      disp.vs = null; altSamples = [];
+    }
+
+    draw();
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- canvas rendering (600 x 500) ---------- */
+  var cv = $("pfd"), ctx = cv.getContext("2d");
+  var W = 600, H = 500;
+  var TAPE_Y = 38, TAPE_H = 392, TAPE_CY = TAPE_Y + TAPE_H / 2;
+  var ATT = { x: 94, y: 38, w: 338, h: 392 };
+  ATT.cx = ATT.x + ATT.w / 2; ATT.cy = ATT.y + ATT.h / 2;
+
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawAttitude() {
+    var hasAtt = target.pitch !== null && target.roll !== null;
+    ctx.save();
+    rr(ATT.x, ATT.y, ATT.w, ATT.h, 8);
+    ctx.clip();
+
+    // sky / ground, rotated by roll, shifted by pitch
+    ctx.save();
+    ctx.translate(ATT.cx, ATT.cy);
+    ctx.rotate(-disp.roll * Math.PI / 180);
+    var pitchPx = disp.pitch * 4.6;
+    ctx.translate(0, pitchPx);
+    ctx.fillStyle = "#2b8fd9"; ctx.fillRect(-420, -460, 840, 460);
+    ctx.fillStyle = "#8a5a2b"; ctx.fillRect(-420, 0, 840, 460);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(-420, -1.5, 840, 3);
+
+    // pitch ladder
+    ctx.strokeStyle = "#fff"; ctx.fillStyle = "#fff";
+    ctx.lineWidth = 2.5; ctx.font = "700 15px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    [-30, -20, -10, 10, 20, 30].forEach(function (deg) {
+      var y = -deg * 4.6;
+      var half = (Math.abs(deg) === 10) ? 52 : 38;
+      ctx.beginPath();
+      ctx.moveTo(-half - 26, y); ctx.lineTo(-26, y);
+      ctx.moveTo(26, y); ctx.lineTo(half + 26, y);
+      ctx.stroke();
+      // small end ticks pointing toward horizon
+      var dir = deg > 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(-half - 26, y); ctx.lineTo(-half - 26, y + dir * 8);
+      ctx.moveTo(half + 26, y); ctx.lineTo(half + 26, y + dir * 8);
+      ctx.stroke();
+      ctx.fillText(String(Math.abs(deg)), -half - 44, y);
+      ctx.fillText(String(Math.abs(deg)), half + 44, y);
+    });
+    // 5-degree minor ticks
+    ctx.lineWidth = 2;
+    [-25, -15, -5, 5, 15, 25].forEach(function (deg) {
+      var y = -deg * 4.6;
+      ctx.beginPath(); ctx.moveTo(-16, y); ctx.lineTo(16, y); ctx.stroke();
+    });
+    ctx.restore();
+
+    if (!hasAtt) {
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      ctx.fillRect(ATT.x, ATT.y, ATT.w, ATT.h);
+    }
+
+    // roll arc + ticks (fixed to display)
+    var R = 152;
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(ATT.cx, ATT.cy, R, (-90 - 62) * Math.PI / 180, (-90 + 62) * Math.PI / 180);
+    ctx.stroke();
+    [0, 10, 20, 30, 45, 60].forEach(function (a) {
+      [a, -a].forEach(function (aa) {
+        if (a === 0 && aa !== 0) return;
+        var rad = (-90 + aa) * Math.PI / 180;
+        var len = (a === 0 || a === 30 || a === 60) ? 16 : 10;
+        ctx.beginPath();
+        ctx.moveTo(ATT.cx + Math.cos(rad) * R, ATT.cy + Math.sin(rad) * R);
+        ctx.lineTo(ATT.cx + Math.cos(rad) * (R - len), ATT.cy + Math.sin(rad) * (R - len));
+        ctx.stroke();
+      });
+    });
+    // fixed top pointer
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(ATT.cx, ATT.cy - R - 14);
+    ctx.lineTo(ATT.cx - 9, ATT.cy - R - 28);
+    ctx.lineTo(ATT.cx + 9, ATT.cy - R - 28);
+    ctx.closePath(); ctx.fill();
+    // bank pointer (moves with roll)
+    if (hasAtt) {
+      var prad = (-90 + clamp(disp.roll, -62, 62)) * Math.PI / 180;
+      var px = ATT.cx + Math.cos(prad) * (R - 4), py = ATT.cy + Math.sin(prad) * (R - 4);
+      ctx.save();
+      ctx.translate(px, py); ctx.rotate(prad + Math.PI / 2);
+      ctx.fillStyle = "#ffd21f"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -13); ctx.lineTo(-9, 4); ctx.lineTo(9, 4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // fixed aircraft symbol
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 7; ctx.lineCap = "round";
+    aircraftPath(); ctx.stroke();
+    ctx.strokeStyle = "#ffd21f"; ctx.lineWidth = 4;
+    aircraftPath(); ctx.stroke();
+    ctx.fillStyle = "#ffd21f"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(ATT.cx, ATT.cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // pitch/roll readout chip + calibration state
+    ctx.font = "700 14px Arial, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    var chip = hasAtt
+      ? "P " + (disp.pitch >= 0 ? "+" : "") + disp.pitch.toFixed(0) + "°  R " + (disp.roll >= 0 ? "+" : "") + disp.roll.toFixed(0) + "°" + (cal || demo ? "" : "  UNCAL")
+      : "NO ORIENTATION";
+    var cw = ctx.measureText(chip).width + 16;
+    ctx.fillStyle = "rgba(0,0,0,.62)";
+    rr(ATT.x + 8, ATT.y + ATT.h - 34, cw, 26, 5); ctx.fill();
+    ctx.fillStyle = hasAtt ? "#fff" : "#f5b301";
+    ctx.fillText(chip, ATT.x + 16, ATT.y + ATT.h - 20);
+
+    if (demo) {
+      ctx.font = "800 14px Arial, sans-serif";
+      var dw = ctx.measureText("DEMO").width + 16;
+      ctx.fillStyle = "#7c3aed";
+      rr(ATT.x + ATT.w - dw - 8, ATT.y + 8, dw, 26, 5); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+      ctx.fillText("DEMO", ATT.x + ATT.w - dw / 2 - 8, ATT.y + 22);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "#33505f"; ctx.lineWidth = 1.5;
+    rr(ATT.x, ATT.y, ATT.w, ATT.h, 8); ctx.stroke();
+  }
+  function aircraftPath() {
+    var cx = ATT.cx, cy = ATT.cy;
+    ctx.beginPath();
+    ctx.moveTo(cx - 96, cy); ctx.lineTo(cx - 34, cy); ctx.lineTo(cx - 34, cy + 14);
+    ctx.moveTo(cx + 96, cy); ctx.lineTo(cx + 34, cy); ctx.lineTo(cx + 34, cy + 14);
+    ctx.moveTo(cx, cy - 16); ctx.lineTo(cx, cy + 16);
+  }
+
+  function tapeShell(x, w, label) {
+    ctx.fillStyle = "rgba(18,28,38,.92)";
+    rr(x, TAPE_Y, w, TAPE_H, 8); ctx.fill();
+    ctx.strokeStyle = "#33505f"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#22d3ee";
+    ctx.font = "800 16px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(label, x + w / 2, 19);
+  }
+  function digitalBox(x, w, cy, text, big) {
+    var h = big ? 46 : 34;
+    ctx.fillStyle = "#000";
+    rr(x - 3, cy - h / 2, w + 6, h, 6); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    // pointer notch toward attitude
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 " + (big ? 30 : 20) + "px Arial, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, x + w / 2, cy + 1);
+  }
+  function noData(x, w, text) {
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    rr(x, TAPE_Y, w, TAPE_H, 8); ctx.fill();
+    ctx.fillStyle = "#f5b301";
+    ctx.font = "800 15px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var words = text.split(" ");
+    words.forEach(function (word, i) {
+      ctx.fillText(word, x + w / 2, TAPE_CY + 44 + i * 19);
+    });
+  }
+
+  function drawSpeedTape() {
+    var x = 6, w = 80;
+    tapeShell(x, w, "GS kt");
+    var val = disp.gs;
+    var base = val === null ? 0 : val;
+    var scale = 3.4; // px per knot
+    ctx.save();
+    rr(x, TAPE_Y, w, TAPE_H, 8); ctx.clip();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+    ctx.font = "700 17px Arial, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    var lo = Math.max(0, Math.floor((base - TAPE_H / 2 / scale) / 5) * 5);
+    var hi = Math.min(200, Math.ceil((base + TAPE_H / 2 / scale) / 5) * 5);
+    for (var v = lo; v <= hi; v += 5) {
+      var y = TAPE_CY - (v - base) * scale;
+      if (y < TAPE_Y + 11 || y > TAPE_Y + TAPE_H - 11) continue;
+      var major = v % 10 === 0;
+      ctx.lineWidth = major ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + w - (major ? 20 : 12), y); ctx.lineTo(x + w, y);
+      ctx.stroke();
+      if (major) ctx.fillText(String(v), x + 8, y);
+    }
+    ctx.restore();
+    if (val === null) { noData(x, w, "NO GPS"); digitalBox(x, w, TAPE_CY, "---", true); }
+    else digitalBox(x, w, TAPE_CY, String(Math.round(clamp(val, 0, 999))), true);
+  }
+
+  function drawAltTape() {
+    var x = 440, w = 80;
+    tapeShell(x, w, "GPS ALT");
+    var val = disp.alt;
+    var base = val === null ? 0 : val;
+    var scale = 0.32; // px per foot (100 ft = 32 px)
+    ctx.save();
+    rr(x, TAPE_Y, w, TAPE_H, 8); ctx.clip();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+    ctx.font = "700 16px Arial, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    var lo = Math.max(0, Math.floor((base - TAPE_H / 2 / scale) / 20) * 20);
+    var hi = Math.min(20000, Math.ceil((base + TAPE_H / 2 / scale) / 20) * 20);
+    for (var v = lo; v <= hi; v += 20) {
+      var y = TAPE_CY - (v - base) * scale;
+      if (y < TAPE_Y + 11 || y > TAPE_Y + TAPE_H - 11) continue;
+      var major = v % 100 === 0;
+      ctx.lineWidth = major ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x + (major ? 18 : 10), y);
+      ctx.stroke();
+      if (major) ctx.fillText(v.toLocaleString("en-US"), x + w - 6, y);
+    }
+    ctx.restore();
+    if (val === null) { noData(x, w, "NO GPS ALT"); digitalBox(x, w, TAPE_CY, "-----", true); }
+    else digitalBox(x, w, TAPE_CY, (Math.round(val / 10) * 10).toLocaleString("en-US"), true);
+  }
+
+  function drawVsStrip() {
+    var x = 528, w = 66;
+    tapeShell(x, w, "VS fpm");
+    var val = disp.vs;
+    var scale = (TAPE_H / 2 - 26) / 2000;
+    ctx.save();
+    rr(x, TAPE_Y, w, TAPE_H, 8); ctx.clip();
+    // bar
+    if (val !== null) {
+      var bh = clamp(val, -2000, 2000) * scale;
+      ctx.fillStyle = val >= 0 ? "#2ee66b" : "#ffb02e";
+      ctx.fillRect(x + w - 16, TAPE_CY - Math.max(0, bh), 10, Math.abs(bh));
+    }
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+    ctx.font = "700 14px Arial, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    [-2000, -1000, -500, 0, 500, 1000, 2000].forEach(function (v) {
+      var y = TAPE_CY - v * scale;
+      ctx.lineWidth = v === 0 ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(x + 26, y); ctx.lineTo(x + 40, y); ctx.stroke();
+      ctx.fillText(v === 0 ? "0" : String(Math.abs(v) / 100), x + 4, y);
+    });
+    ctx.restore();
+    var txt = val === null ? "----"
+      : (val > 25 ? "+" : val < -25 ? "−" : "") + String(Math.abs(Math.round(val / 50) * 50));
+    digitalBox(x, w, TAPE_Y + TAPE_H - 24, txt, false);
+    if (val === null) {
+      ctx.fillStyle = "#f5b301"; ctx.font = "800 13px Arial, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("NO", x + w / 2, TAPE_CY - 52);
+      ctx.fillText("DATA", x + w / 2, TAPE_CY - 34);
+    }
+  }
+
+  function drawHeading() {
+    var x = 6, y = 438, w = 588, h = 56, cx = W / 2;
+    ctx.fillStyle = "rgba(18,28,38,.92)";
+    rr(x, y, w, h, 8); ctx.fill();
+    ctx.strokeStyle = "#33505f"; ctx.lineWidth = 1.5; ctx.stroke();
+
+    var val = disp.hdg;
+    if (val !== null) {
+      var scale = 4.2; // px per degree
+      ctx.save();
+      rr(x, y, w, h, 8); ctx.clip();
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+      ctx.font = "700 17px Arial, sans-serif"; ctx.textAlign = "center";
+      var start = Math.floor((val - (w / 2) / scale) / 5) * 5;
+      var end = Math.ceil((val + (w / 2) / scale) / 5) * 5;
+      for (var d = start; d <= end; d += 5) {
+        var px = cx + (d - val) * scale;
+        if (px < x + 4 || px > x + w - 4) continue;
+        var norm = ((d % 360) + 360) % 360;
+        var major = norm % 30 === 0;
+        ctx.lineWidth = major ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px, y + h); ctx.lineTo(px, y + h - (major ? 18 : 10));
+        ctx.stroke();
+        if (major) {
+          var lbl = norm === 0 ? "N" : norm === 90 ? "E" : norm === 180 ? "S" : norm === 270 ? "W"
+                  : ("0" + (norm / 10)).slice(-2);
+          ctx.fillText(lbl, px, y + h - 30);
+        }
+      }
+      ctx.restore();
+    }
+    // strip label, over the scrolling ticks
+    ctx.fillStyle = "rgba(0,0,0,.78)";
+    rr(x + 4, y + h / 2 - 13, 88, 26, 5); ctx.fill();
+    ctx.fillStyle = "#22d3ee"; ctx.font = "800 14px Arial, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("GPS TRACK", x + 10, y + h / 2);
+    // digital readout + lubber line
+    var txt = val === null ? "---°" : ("00" + Math.round(val) % 360).slice(-3) + "°";
+    ctx.fillStyle = "#000";
+    rr(cx - 42, y - 6, 84, 36, 6); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = val === null ? "#f5b301" : "#fff";
+    ctx.font = "800 24px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, cx, y + 13);
+    ctx.fillStyle = "#ffd21f";
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 34); ctx.lineTo(cx - 7, y + 24); ctx.lineTo(cx + 7, y + 24);
+    ctx.closePath(); ctx.fill();
+    if (val === null) {
+      ctx.fillStyle = "#f5b301"; ctx.font = "700 14px Arial, sans-serif"; ctx.textAlign = "right";
+      ctx.fillText(demo ? "" : "needs 3+ kt GS", x + w - 10, y + h / 2);
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+    drawAttitude();
+    drawSpeedTape();
+    drawAltTape();
+    drawVsStrip();
+    drawHeading();
+  }
+
+  /* ---------- init ---------- */
+  refreshStatus();
+  updateDiagnostics();
+  renderScreen();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

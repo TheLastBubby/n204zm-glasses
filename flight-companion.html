@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>N204ZM Flight Companion</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: #000; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 28px; line-height: 1.25;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  #app {
+    max-width: 600px; height: 100dvh; max-height: 100dvh; margin: 0 auto;
+    display: flex; flex-direction: column; padding: 20px 22px 16px;
+    background: #000;
+  }
+  @media (min-width: 700px) and (min-height: 700px) {
+    body { background: #0a0e12; }
+    #app { height: 600px; margin-top: 24px; border: 2px solid #2a3644; border-radius: 28px; }
+  }
+  header.top { display: flex; align-items: center; gap: 14px; min-height: 58px; }
+  .backbtn {
+    flex: 0 0 auto; width: 56px; height: 56px; border-radius: 16px;
+    background: #16202b; color: #7dd3fc; border: 2px solid #2a3644;
+    font-size: 34px; line-height: 1; cursor: pointer; padding: 0;
+  }
+  h1 { font-size: 42px; line-height: 1.08; margin: 0; font-weight: 800; letter-spacing: -0.5px; }
+  h1 .tail { color: #7dd3fc; }
+  .sub { font-size: 28px; color: #aebfcf; margin: 6px 0 0; }
+  .screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .screen.active { display: flex; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 4px 2px 10px; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .hint { font-size: 28px; color: #7e93a8; text-align: center; padding-top: 10px; }
+  .hint b { color: #c7d7e6; font-weight: 700; }
+
+  .item {
+    display: flex; align-items: center; gap: 16px; width: 100%;
+    min-height: 76px; margin: 0 0 12px; padding: 14px 18px;
+    background: #101820; color: #fff; border: 3px solid #243242; border-radius: 20px;
+    font: inherit; font-size: 30px; font-weight: 650; text-align: left; cursor: pointer;
+  }
+  .item .chev { margin-left: auto; color: #5f7a92; font-size: 34px; }
+  .item.focused, .ctl.focused, .field.focused {
+    border-color: #38bdf8; background: #0c2a3f;
+    box-shadow: 0 0 0 3px #38bdf8 inset;
+    outline: none;
+  }
+  .item:focus-visible, .ctl:focus-visible, .backbtn:focus-visible { outline: 4px solid #fbbf24; outline-offset: 2px; }
+
+  /* Checklist */
+  .progress { font-size: 30px; font-weight: 750; color: #7dd3fc; margin-left: auto; white-space: nowrap; }
+  .bar { height: 14px; border-radius: 8px; background: #1c2937; margin: 12px 0 6px; overflow: hidden; flex: 0 0 auto; }
+  .bar > div { height: 100%; width: 0%; background: #34d399; border-radius: 8px; transition: width .2s; }
+  .section {
+    font-size: 28px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+    color: #fbbf24; margin: 22px 4px 10px;
+  }
+  .section:first-child { margin-top: 8px; }
+  .check { min-height: 68px; font-size: 29px; font-weight: 550; margin-bottom: 9px; padding: 10px 16px; }
+  .box {
+    flex: 0 0 auto; width: 40px; height: 40px; border-radius: 10px;
+    border: 3px solid #7e93a8; display: grid; place-items: center;
+    font-size: 30px; font-weight: 900; color: #052e1b; background: transparent;
+  }
+  .check.done { color: #8fa6ba; }
+  .check.done .label { text-decoration: line-through; text-decoration-thickness: 3px; }
+  .check.done .box { background: #34d399; border-color: #34d399; }
+  .footnote { font-size: 28px; color: #fbbf24; padding: 10px 4px 2px; flex: 0 0 auto; }
+
+  /* Timer */
+  .clock { text-align: center; padding-top: 6px; flex: 0 0 auto; }
+  .clock .big {
+    font-size: 92px; font-weight: 800; letter-spacing: 1px; line-height: 1.02;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock .tenths { font-size: 34px; color: #7dd3fc; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .clock.running .big { color: #a7f3d0; }
+  .legline { text-align: center; font-size: 32px; color: #c7d7e6; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .legline b { color: #fff; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 6px; flex: 0 0 auto; }
+  .ctl {
+    min-height: 78px; border-radius: 20px; border: 3px solid #243242;
+    background: #101820; color: #fff; font: inherit; font-size: 31px; font-weight: 750; cursor: pointer;
+    padding: 10px;
+  }
+  .ctl.primary { background: #064e3b; border-color: #10b981; }
+  .ctl.primary.stop { background: #5b1a1a; border-color: #f87171; }
+  .lap {
+    display: flex; justify-content: space-between; gap: 12px;
+    font-size: 29px; padding: 10px 16px; margin-bottom: 8px;
+    background: #101820; border: 2px solid #243242; border-radius: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lap .n { color: #7dd3fc; font-weight: 750; }
+  .empty { font-size: 28px; color: #7e93a8; text-align: center; padding: 14px 8px; }
+
+  /* Maintenance */
+  .card {
+    background: #101820; border: 3px solid #243242; border-radius: 20px;
+    padding: 16px 18px; margin-bottom: 12px; width: 100%; text-align: left;
+    color: #fff; font: inherit; cursor: pointer;
+  }
+  .card.focused { border-color: #38bdf8; background: #0c2a3f; box-shadow: 0 0 0 3px #38bdf8 inset; outline: none; }
+  .card .t { font-size: 32px; font-weight: 800; display: flex; align-items: center; gap: 12px; }
+  .dot { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: #34d399; }
+  .dot.amber { background: #fbbf24; }
+  .dot.red { background: #f87171; }
+  .card .d { font-size: 29px; color: #c7d7e6; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .card .d b { color: #fff; }
+  .warn { color: #fbbf24; font-weight: 800; }
+  .bad { color: #f87171; font-weight: 800; }
+
+  /* Log helper */
+  .field {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    background: #101820; border: 3px solid #243242; border-radius: 20px;
+    padding: 12px 16px; margin-bottom: 12px; color: #fff; font: inherit; cursor: pointer; text-align: left;
+  }
+  .field .lab { font-size: 29px; font-weight: 700; color: #aebfcf; }
+  .field .val { margin-left: auto; font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .step {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 14px; padding: 0;
+    background: #1c2937; color: #7dd3fc; border: 2px solid #2a3644;
+    font-size: 34px; font-weight: 800; cursor: pointer; line-height: 1;
+  }
+  .result { text-align: center; font-size: 36px; font-weight: 800; padding: 4px 0 14px; font-variant-numeric: tabular-nums; }
+  .result span { color: #34d399; }
+  .entry {
+    display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: 28px; padding: 10px 16px; margin-bottom: 8px;
+    background: #101820; border: 2px solid #243242; border-radius: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .total { font-size: 32px; font-weight: 800; text-align: center; padding: 8px 0 2px; font-variant-numeric: tabular-nums; }
+  .total span { color: #7dd3fc; }
+
+  @media (max-width: 430px) {
+    #app { padding: 16px 14px 12px; }
+    h1 { font-size: 38px; }
+    .clock .big { font-size: 72px; }
+    .field { gap: 8px; padding: 12px; }
+    .field .val { font-size: 40px; }
+    .step { width: 44px; height: 48px; }
+    .item, .check { font-size: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <section class="screen active" id="screen-home" aria-label="Home">
+    <header class="top"><h1><span class="tail">N204ZM</span><br>Flight Companion</h1></header>
+    <p class="sub">Pipistrel Alpha Trainer</p>
+    <div class="scroll" style="margin-top:20px" id="home-list">
+      <button class="item" data-go="checklist">Preflight Checklist <span class="chev">›</span></button>
+      <button class="item" data-go="timer">Flight Timer <span class="chev">›</span></button>
+      <button class="item" data-go="maintenance">Maintenance <span class="chev">›</span></button>
+      <button class="item" data-go="log">Log Helper <span class="chev">›</span></button>
+    </div>
+    <div class="hint"><b>↑ ↓</b> move &nbsp;·&nbsp; <b>Enter</b> select</div>
+  </section>
+
+  <!-- CHECKLIST -->
+  <section class="screen" id="screen-checklist" aria-label="Preflight checklist">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">‹</button>
+      <h1>Preflight</h1>
+      <div class="progress" id="ck-progress">0 of 0</div>
+    </header>
+    <div class="bar"><div id="ck-bar"></div></div>
+    <div class="scroll" id="ck-list"></div>
+    <div class="footnote">Aid only — always use the POH checklist.</div>
+  </section>
+
+  <!-- TIMER -->
+  <section class="screen" id="screen-timer" aria-label="Flight timer">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">‹</button>
+      <h1>Flight Timer</h1>
+    </header>
+    <div class="clock" id="clock">
+      <div class="big" id="clock-big">00:00:00</div>
+      <div class="tenths" id="clock-tenths">0.0 h</div>
+    </div>
+    <div class="legline">Leg <b id="leg-num">1</b> · <b id="leg-time">00:00:00</b></div>
+    <div class="controls">
+      <button class="ctl primary" id="btn-start">Start</button>
+      <button class="ctl" id="btn-lap">Lap</button>
+      <button class="ctl" id="btn-reset">Reset</button>
+      <button class="ctl" id="btn-clearlaps">Clear Laps</button>
+    </div>
+    <div class="scroll" id="lap-list"></div>
+    <div class="hint"><b>↑ ↓</b> move &nbsp;·&nbsp; <b>Enter</b> press &nbsp;·&nbsp; <b>Esc</b> back</div>
+  </section>
+
+  <!-- MAINTENANCE -->
+  <section class="screen" id="screen-maintenance" aria-label="Maintenance">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">‹</button>
+      <h1>Maintenance</h1>
+    </header>
+    <div class="scroll" id="mx-list" style="margin-top:14px"></div>
+    <div class="hint"><b>↑ ↓</b> scroll &nbsp;·&nbsp; <b>Esc</b> back</div>
+  </section>
+
+  <!-- LOG HELPER -->
+  <section class="screen" id="screen-log" aria-label="Log helper">
+    <header class="top">
+      <button class="backbtn" data-back aria-label="Back">‹</button>
+      <h1>Log Helper</h1>
+    </header>
+    <div style="margin-top:16px">
+      <div class="field" id="field-start" role="button" tabindex="-1">
+        <span class="lab">Hobbs<br>Start</span>
+        <span class="val" id="val-start">1305.4</span>
+        <button class="step" data-step="start,-1" aria-label="Decrease start">−</button>
+        <button class="step" data-step="start,1" aria-label="Increase start">+</button>
+      </div>
+      <div class="field" id="field-end" role="button" tabindex="-1">
+        <span class="lab">Hobbs<br>End</span>
+        <span class="val" id="val-end">1305.4</span>
+        <button class="step" data-step="end,-1" aria-label="Decrease end">−</button>
+        <button class="step" data-step="end,1" aria-label="Increase end">+</button>
+      </div>
+      <div class="result" id="log-result">Flight time <span>0.0 h</span></div>
+      <button class="item" id="btn-add" style="justify-content:center">Add to list</button>
+    </div>
+    <div class="scroll" id="entry-list"></div>
+    <div class="total" id="log-total">Total <span>0.0 h</span></div>
+    <div class="hint"><b>↑ ↓</b> adjust 0.1 &nbsp;·&nbsp; <b>← →</b> move &nbsp;·&nbsp; <b>Enter</b> next</div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function store(key, val) {
+    try {
+      if (val === undefined) { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) { return null; }
+  }
+
+  /* ---------- Navigation ---------- */
+  var stack = ["home"];
+  var focusIdx = { home: 0, checklist: 0, timer: 0, maintenance: 0, log: 0 };
+  var focusables = {
+    home: function () { return Array.prototype.slice.call(document.querySelectorAll("#home-list .item")); },
+    checklist: function () { return Array.prototype.slice.call(document.querySelectorAll("#ck-list .check, #ck-list .reset-item")); },
+    timer: function () { return [$("btn-start"), $("btn-lap"), $("btn-reset"), $("btn-clearlaps")]; },
+    maintenance: function () { return Array.prototype.slice.call(document.querySelectorAll("#mx-list .card")); },
+    log: function () { return [$("field-start"), $("field-end"), $("btn-add")]; }
+  };
+  function current() { return stack[stack.length - 1]; }
+
+  function paintFocus() {
+    var name = current(), els = focusables[name]();
+    if (!els.length) return;
+    focusIdx[name] = Math.max(0, Math.min(focusIdx[name], els.length - 1));
+    els.forEach(function (el, i) { el.classList.toggle("focused", i === focusIdx[name]); });
+    var el = els[focusIdx[name]];
+    if (el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+    if (el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  }
+  function show(name) {
+    document.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
+    $("screen-" + name).classList.add("active");
+    paintFocus();
+  }
+  function go(name) {
+    stack.push(name);
+    try { history.pushState({ screen: name, depth: stack.length }, ""); } catch (e) {}
+    show(name);
+  }
+  function back() {
+    if (stack.length <= 1) return;
+    stack.pop();
+    show(current());
+  }
+  window.addEventListener("popstate", function () { back(); });
+  function requestBack() {
+    if (stack.length <= 1) return;
+    if (history.state && history.state.depth === stack.length) history.back();
+    else back();
+  }
+  document.querySelectorAll("[data-go]").forEach(function (b) {
+    b.addEventListener("click", function () { go(b.getAttribute("data-go")); });
+  });
+  document.querySelectorAll("[data-back]").forEach(function (b) {
+    b.addEventListener("click", requestBack);
+  });
+
+  function moveFocus(delta) {
+    var name = current(), els = focusables[name]();
+    if (!els.length) return;
+    focusIdx[name] = (focusIdx[name] + delta + els.length) % els.length;
+    paintFocus();
+  }
+  function activate() {
+    var name = current(), els = focusables[name](), el = els[focusIdx[name]];
+    if (!el) return;
+    if (name === "log") {
+      if (focusIdx.log < 2) { focusIdx.log += 1; paintFocus(); }
+      else addEntry();
+      return;
+    }
+    el.click();
+  }
+
+  /* ---------- Checklist ---------- */
+  var SECTIONS = [
+    ["Cabin", [
+      "Documents — AROW on board",
+      "Control lock — removed",
+      "Ignition / master — off",
+      "Fuel quantity — check vs. gauges",
+      "Trim — neutral",
+      "Flaps — check operation",
+      "Canopy — latches & condition",
+      "Loose items — secured"
+    ]],
+    ["Left Wing", [
+      "Wing skin & leading edge — no damage",
+      "Aileron & flap — free, hinges secure",
+      "Pitot tube — clear, cover off",
+      "Fuel cap — secure",
+      "Fuel sample — no water / debris",
+      "Tie-down — removed",
+      "Main gear & tire — condition, pressure"
+    ]],
+    ["Nose / Engine", [
+      "Cowling — secure, no leaks",
+      "Propeller & spinner — no nicks, secure",
+      "Air intakes — clear",
+      "Oil — level checked, cap secure",
+      "Coolant — level checked",
+      "Exhaust — secure, no cracks",
+      "Nose gear & tire — condition, strut"
+    ]],
+    ["Right Wing", [
+      "Wing skin & leading edge — no damage",
+      "Aileron & flap — free, hinges secure",
+      "Fuel cap — secure",
+      "Fuel sample — no water / debris",
+      "Tie-down — removed",
+      "Main gear & tire — condition, pressure",
+      "Stall warning — check"
+    ]],
+    ["Tail", [
+      "Horizontal stabilizer & elevator — free, secure",
+      "Vertical fin & rudder — free, secure",
+      "Trim tab — secure",
+      "Tail tie-down — removed",
+      "Antennas & lights — condition"
+    ]],
+    ["Before Start", [
+      "Seats & belts — adjusted, locked",
+      "Doors / canopy — closed & latched",
+      "Fuel selector — on / both",
+      "Master & avionics — as required",
+      "Circuit breakers — in",
+      "Brakes — hold, area clear",
+      "“Clear prop” — call out"
+    ]]
+  ];
+  var ckState = store("n204zm-checklist") || {};
+  var ckTotal = 0;
+  (function buildChecklist() {
+    var list = $("ck-list"), idx = 0;
+    SECTIONS.forEach(function (sec) {
+      var h = document.createElement("div");
+      h.className = "section"; h.textContent = sec[0];
+      list.appendChild(h);
+      sec[1].forEach(function (label) {
+        var i = idx++;
+        var b = document.createElement("button");
+        b.className = "item check" + (ckState[i] ? " done" : "");
+        b.setAttribute("aria-pressed", ckState[i] ? "true" : "false");
+        b.innerHTML = '<span class="box">' + (ckState[i] ? "✓" : "") + '</span><span class="label"></span>';
+        b.querySelector(".label").textContent = label;
+        b.addEventListener("click", function () {
+          focusIdx.checklist = i;
+          ckState[i] = !ckState[i];
+          store("n204zm-checklist", ckState);
+          b.classList.toggle("done", !!ckState[i]);
+          b.setAttribute("aria-pressed", ckState[i] ? "true" : "false");
+          b.querySelector(".box").textContent = ckState[i] ? "✓" : "";
+          paintProgress(); paintFocus();
+          if (ckState[i] && focusIdx.checklist < ckTotal) { focusIdx.checklist += 1; paintFocus(); }
+        });
+        list.appendChild(b);
+      });
+    });
+    ckTotal = idx;
+    var reset = document.createElement("button");
+    reset.className = "item reset-item";
+    reset.style.justifyContent = "center";
+    reset.textContent = "Reset checklist";
+    reset.addEventListener("click", function () {
+      ckState = {}; store("n204zm-checklist", ckState);
+      document.querySelectorAll("#ck-list .check").forEach(function (b) {
+        b.classList.remove("done"); b.setAttribute("aria-pressed", "false");
+        b.querySelector(".box").textContent = "";
+      });
+      focusIdx.checklist = 0; paintProgress(); paintFocus();
+    });
+    var sec = document.createElement("div");
+    sec.className = "section"; sec.textContent = "Done";
+    list.appendChild(sec); list.appendChild(reset);
+  })();
+  function paintProgress() {
+    var done = 0;
+    for (var k in ckState) if (ckState[k]) done++;
+    $("ck-progress").textContent = done + " of " + ckTotal;
+    $("ck-bar").style.width = (ckTotal ? (done / ckTotal) * 100 : 0) + "%";
+  }
+  paintProgress();
+
+  /* ---------- Timer ---------- */
+  var timer = store("n204zm-timer") || { accumulated: 0, startedAt: null, legBase: 0, laps: [] };
+  function elapsedMs(now) {
+    return timer.accumulated + (timer.startedAt ? now - timer.startedAt : 0);
+  }
+  function fmt(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return p(h) + ":" + p(m) + ":" + p(ss);
+  }
+  function saveTimer() { store("n204zm-timer", timer); }
+  function paintTimer() {
+    var now = Date.now(), e = elapsedMs(now);
+    $("clock-big").textContent = fmt(e);
+    $("clock-tenths").textContent = (e / 3600000).toFixed(1) + " h";
+    $("leg-num").textContent = timer.laps.length + 1;
+    $("leg-time").textContent = fmt(e - timer.legBase);
+    $("clock").classList.toggle("running", !!timer.startedAt);
+    var btn = $("btn-start");
+    btn.textContent = timer.startedAt ? "Stop" : (timer.accumulated > 0 ? "Resume" : "Start");
+    btn.classList.toggle("stop", !!timer.startedAt);
+  }
+  function paintLaps() {
+    var list = $("lap-list");
+    list.innerHTML = "";
+    if (!timer.laps.length) {
+      list.innerHTML = '<div class="empty">No legs yet — press Lap at each landing.</div>';
+      return;
+    }
+    timer.laps.forEach(function (lap, i) {
+      var d = document.createElement("div");
+      d.className = "lap";
+      d.innerHTML = '<span class="n">Leg ' + (i + 1) + '</span><span>' + fmt(lap.leg) +
+        ' · ' + (lap.leg / 3600000).toFixed(1) + ' h</span><span>Σ ' + fmt(lap.total) + '</span>';
+      list.appendChild(d);
+    });
+    list.scrollTop = list.scrollHeight;
+  }
+  $("btn-start").addEventListener("click", function () {
+    if (timer.startedAt) { timer.accumulated = elapsedMs(Date.now()); timer.startedAt = null; }
+    else timer.startedAt = Date.now();
+    saveTimer(); paintTimer(); paintFocus();
+  });
+  $("btn-lap").addEventListener("click", function () {
+    var e = elapsedMs(Date.now());
+    if (e <= timer.legBase) return;
+    timer.laps.push({ leg: e - timer.legBase, total: e });
+    timer.legBase = e;
+    saveTimer(); paintLaps(); paintTimer(); paintFocus();
+  });
+  $("btn-reset").addEventListener("click", function () {
+    timer = { accumulated: 0, startedAt: null, legBase: 0, laps: [] };
+    saveTimer(); paintLaps(); paintTimer(); paintFocus();
+  });
+  $("btn-clearlaps").addEventListener("click", function () {
+    timer.laps = []; timer.legBase = elapsedMs(Date.now());
+    saveTimer(); paintLaps(); paintTimer(); paintFocus();
+  });
+  paintLaps(); paintTimer();
+  setInterval(function () { if (current() === "timer") paintTimer(); }, 250);
+
+  /* ---------- Maintenance ---------- */
+  function daysUntil(iso) {
+    var now = new Date(); now.setHours(0, 0, 0, 0);
+    var due = new Date(iso + "T00:00:00");
+    return Math.round((due - now) / 86400000);
+  }
+  function dueLine(iso) {
+    var d = daysUntil(iso);
+    if (d < 0) return '<span class="bad">OVERDUE by ' + Math.abs(d) + (Math.abs(d) === 1 ? " day" : " days") + '</span>';
+    if (d === 0) return '<span class="bad">Due TODAY</span>';
+    var cls = d <= 7 ? "bad" : (d <= 14 ? "warn" : "");
+    var txt = d + (d === 1 ? " day" : " days") + " remaining";
+    return cls ? '<span class="' + cls + '">' + txt + '</span>' : txt;
+  }
+  function dotClass(iso) {
+    var d = daysUntil(iso);
+    return d <= 7 ? "red" : (d <= 14 ? "amber" : "");
+  }
+  (function buildMaintenance() {
+    var cards = [
+      { dot: "amber", t: "100-Hour Inspection",
+        d: "Due at Hobbs <b>1310.6</b><br>Hobbs 1305.4 on Dec 15, 2026<br><span class=\"warn\">5.2 hours remaining</span>" },
+      { dot: dotClass("2026-12-31"), t: "Transponder Check",
+        d: "14 CFR 91.413<br>Due <b>Dec 31, 2026</b><br>" + dueLine("2026-12-31") },
+      { dot: dotClass("2026-12-31"), t: "Pitot / Static Check",
+        d: "14 CFR 91.411<br>Due <b>Dec 31, 2026</b><br>" + dueLine("2026-12-31") },
+      { dot: "", t: "Oil Change Kit",
+        d: "Rotax filter <b>825016</b><br>~3 L oil" },
+      { dot: "", t: "Spark Plugs",
+        d: "<b>NGK DCPR7E only</b><br><span class=\"bad\">Never DCPR8E</span>" }
+    ];
+    var list = $("mx-list");
+    cards.forEach(function (c) {
+      var b = document.createElement("button");
+      b.className = "card";
+      b.innerHTML = '<div class="t"><span class="dot ' + c.dot + '"></span><span></span></div><div class="d">' + c.d + "</div>";
+      b.querySelector(".t span:last-child").textContent = c.t;
+      b.addEventListener("click", function () {
+        focusIdx.maintenance = Array.prototype.indexOf.call(list.children, b);
+        paintFocus();
+      });
+      list.appendChild(b);
+    });
+  })();
+
+  /* ---------- Log helper ---------- */
+  var logState = store("n204zm-log") || { start: 1305.4, end: 1305.4, entries: [] };
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function saveLog() { store("n204zm-log", logState); }
+  function paintLog() {
+    $("val-start").textContent = logState.start.toFixed(1);
+    $("val-end").textContent = logState.end.toFixed(1);
+    var diff = round1(logState.end - logState.start);
+    $("log-result").innerHTML = diff >= 0
+      ? "Flight time <span>" + diff.toFixed(1) + " h</span>"
+      : '<span class="bad">End is before start</span>';
+    var list = $("entry-list");
+    list.innerHTML = "";
+    if (!logState.entries.length) {
+      list.innerHTML = '<div class="empty">No entries yet.</div>';
+    } else {
+      logState.entries.forEach(function (e) {
+        var d = document.createElement("div");
+        d.className = "entry";
+        d.innerHTML = "<span></span><span><b>" + e.hours.toFixed(1) + " h</b></span>";
+        d.querySelector("span").textContent =
+          e.date + " — " + e.start.toFixed(1) + " → " + e.end.toFixed(1) + " =";
+        list.appendChild(d);
+      });
+      list.scrollTop = list.scrollHeight;
+    }
+    var total = logState.entries.reduce(function (a, e) { return a + e.hours; }, 0);
+    $("log-total").innerHTML = "Total <span>" + round1(total).toFixed(1) + " h</span> · " +
+      logState.entries.length + (logState.entries.length === 1 ? " entry" : " entries");
+  }
+  function adjust(which, delta) {
+    logState[which] = round1(logState[which] + delta);
+    if (logState[which] < 0) logState[which] = 0;
+    saveLog(); paintLog();
+  }
+  document.querySelectorAll("[data-step]").forEach(function (b) {
+    b.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var parts = b.getAttribute("data-step").split(",");
+      focusIdx.log = parts[0] === "start" ? 0 : 1;
+      adjust(parts[0], parseInt(parts[1], 10) * 0.1);
+      paintFocus();
+    });
+  });
+  $("field-start").addEventListener("click", function () { focusIdx.log = 0; paintFocus(); });
+  $("field-end").addEventListener("click", function () { focusIdx.log = 1; paintFocus(); });
+  function addEntry() {
+    var diff = round1(logState.end - logState.start);
+    if (diff <= 0) { paintLog(); return; }
+    var today = new Date();
+    var date = today.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    logState.entries.push({ date: date, start: logState.start, end: logState.end, hours: diff });
+    logState.start = logState.end;
+    saveLog(); paintLog();
+    focusIdx.log = 0; paintFocus();
+  }
+  $("btn-add").addEventListener("click", function () { focusIdx.log = 2; addEntry(); });
+  paintLog();
+
+  /* ---------- Keyboard / Neural Band ---------- */
+  document.addEventListener("keydown", function (ev) {
+    var name = current(), key = ev.key;
+    if (key === "Escape" || key === "Backspace") {
+      ev.preventDefault(); requestBack(); return;
+    }
+    if (name === "log" && focusIdx.log < 2 && (key === "ArrowUp" || key === "ArrowDown")) {
+      ev.preventDefault();
+      adjust(focusIdx.log === 0 ? "start" : "end", key === "ArrowUp" ? 0.1 : -0.1);
+      return;
+    }
+    if (key === "ArrowDown" || key === "ArrowRight") { ev.preventDefault(); moveFocus(1); }
+    else if (key === "ArrowUp" || key === "ArrowLeft") { ev.preventDefault(); moveFocus(-1); }
+    else if (key === "Enter" || key === " ") {
+      // Let focused buttons handle their own click for Space/Enter to avoid double-firing,
+      // except the log fields (divs) which need Enter to advance.
+      if (name === "log") { ev.preventDefault(); activate(); }
+      else if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+        if (key === "Enter") { /* native click fires */ }
+        else ev.preventDefault(), activate();
+      } else { ev.preventDefault(); activate(); }
+    }
+  });
+
+  paintFocus();
+})();
+</script>
+</body>
+</html>
