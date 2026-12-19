@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>N204ZM · Weather Mini</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #000; }
+  body {
+    background: #000; color: #f2f5f7;
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  #wrap { max-width: 700px; margin: 0 auto; padding: 0 14px 70px; }
+  header {
+    position: sticky; top: 0; z-index: 20; background: rgba(0,0,0,.95);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 2px 10px; border-bottom: 2px solid #232c35;
+  }
+  header .ttl { font-size: 21px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
+  header .ttl span { color: #38d6ff; }
+  #gpspill { font-size: 14px; font-weight: 800; padding: 6px 12px; border-radius: 999px; border: 2px solid #35d07f; color: #35d07f; white-space: nowrap; }
+  #gpspill.demo { border-color: #ffb340; color: #ffb340; }
+  #gpspill.wait { border-color: #8a97a3; color: #c7d2db; }
+  .banner {
+    display: none; margin-top: 10px; padding: 9px 14px; border-radius: 12px;
+    font-size: 17px; font-weight: 800; text-align: center; letter-spacing: .3px; line-height: 1.35;
+  }
+  .banner.on { display: block; }
+  #demobanner { background: #3a2a00; border: 2px solid #ffb340; color: #ffd88a; }
+  #stalebanner { background: #3d0d0b; border: 2px solid #ff453a; color: #ffb3ad; }
+  .posline { padding: 12px 4px 2px; font-size: 19px; font-weight: 700; line-height: 1.4; color: #c7d2db; }
+  .posline b { color: #fff; font-size: 22px; }
+  .posline .lab { color: #8fa3b3; font-size: 13px; font-weight: 800; letter-spacing: 1.2px; display: block; }
+  .card, .row {
+    display: block; width: 100%; text-align: left; color: inherit; font: inherit;
+    background: #0d1218; border: 2px solid #26313c; border-radius: 16px;
+    padding: 14px 16px; margin-top: 12px;
+  }
+  button.card, button.row { cursor: pointer; }
+  button:focus-visible, button:focus {
+    outline: 3px solid #38d6ff; outline-offset: 2px;
+    background: #14202c; border-color: #38d6ff;
+  }
+  .card h2, .secttl { font-size: 14px; font-weight: 900; letter-spacing: 1.6px; color: #8fa3b3; text-transform: uppercase; margin-bottom: 8px; }
+  .secttl { margin: 22px 4px 2px; }
+  .bigid { font-size: 40px; font-weight: 900; line-height: 1.05; }
+  .bigid .dist { font-size: 24px; color: #38d6ff; font-weight: 900; }
+  .stname { font-size: 18px; color: #b8c6d1; font-weight: 700; margin-top: 2px; line-height: 1.3; }
+  .cat {
+    display: inline-block; font-size: 17px; font-weight: 900; letter-spacing: 1px;
+    padding: 3px 12px; border-radius: 8px; vertical-align: 4px; margin-left: 10px;
+  }
+  .cat-VFR { background: #0d3d24; color: #4fe39a; border: 2px solid #1f9d63; }
+  .cat-MVFR { background: #0d2a4d; color: #6db3ff; border: 2px solid #2f6fd6; }
+  .cat-IFR { background: #4d0d0d; color: #ff8a80; border: 2px solid #d63a2f; }
+  .cat-LIFR { background: #3d0d38; color: #f06fe4; border: 2px solid #c23bb4; }
+  .cat-UNK { background: #232c35; color: #a9bac7; border: 2px solid #3a4653; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; }
+  .grid .cell { min-width: 128px; }
+  .grid .k { font-size: 13px; font-weight: 800; letter-spacing: 1.2px; color: #8fa3b3; text-transform: uppercase; }
+  .grid .v { font-size: 25px; font-weight: 900; line-height: 1.2; }
+  .grid .v small { font-size: 16px; color: #a9bac7; font-weight: 700; }
+  .wxline { font-size: 20px; font-weight: 800; margin-top: 10px; line-height: 1.35; }
+  .ageline { font-size: 16px; font-weight: 700; color: #a9bac7; margin-top: 10px; }
+  .ageline .old { color: #ffb340; }
+  .ageline .veryold { color: #ff7a72; }
+  .row { display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 13px 16px; margin-top: 9px; min-height: 60px; }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .t1 { font-size: 22px; font-weight: 900; line-height: 1.2; }
+  .row .t1 .dist { color: #38d6ff; font-size: 19px; }
+  .row .t2 { font-size: 16px; color: #a9bac7; font-weight: 700; line-height: 1.4; margin-top: 2px; }
+  .row .chev { font-size: 26px; color: #5b6b78; font-weight: 900; }
+  .row .cat { margin-left: 0; font-size: 14px; padding: 2px 8px; vertical-align: 2px; }
+  .kv { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid #1d262f; font-size: 20px; }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: #9fb0bd; font-weight: 700; }
+  .kv .v { font-weight: 900; text-align: right; }
+  .kv .v.amber { color: #ffb340; }
+  .raw {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 15px; line-height: 1.5; color: #9fd8ef; word-break: break-word; white-space: pre-wrap;
+  }
+  .sub { font-size: 17px; color: #b8c6d1; line-height: 1.5; font-weight: 600; }
+  .sub b { color: #fff; }
+  .warnline { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #3a2a00; border: 2px solid #ffb340; color: #ffd88a; font-size: 18px; font-weight: 900; line-height: 1.35; }
+  table.winds { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  table.winds th { font-size: 13px; letter-spacing: 1.2px; color: #8fa3b3; text-align: right; padding: 6px 4px; text-transform: uppercase; }
+  table.winds th:first-child { text-align: left; }
+  table.winds td { font-size: 26px; font-weight: 900; text-align: right; padding: 9px 4px; border-top: 1px solid #1d262f; }
+  table.winds td:first-child { text-align: left; color: #38d6ff; }
+  table.winds td small { font-size: 15px; color: #a9bac7; font-weight: 700; }
+  .tafperiod { padding: 10px 0; border-bottom: 1px solid #1d262f; }
+  .tafperiod:last-child { border-bottom: none; }
+  .tafperiod .when { font-size: 19px; font-weight: 900; color: #38d6ff; }
+  .tafperiod .what { font-size: 19px; font-weight: 700; line-height: 1.4; margin-top: 2px; }
+  .foot { margin-top: 26px; font-size: 15px; color: #71828f; font-weight: 600; line-height: 1.5; padding: 0 4px; }
+  @media (prefers-reduced-motion: no-preference) {
+    button.card, button.row { transition: background .12s, border-color .12s; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="ttl">N204ZM <span>· Weather Mini</span></div>
+    <div id="gpspill" class="wait">GPS…</div>
+  </header>
+  <div id="demobanner" class="banner"></div>
+  <div id="stalebanner" class="banner"></div>
+  <main id="app"></main>
+  <div class="foot">Arrows move · Enter select · Esc/Backspace back. Glance aid only — brief with ForeFlight / 1800wxbrief before flight.</div>
+</div>
+<script>
+"use strict";
+/* Weather-reporting stations CA/NV/UT/OR/AZ/ID/MT/WA (OurAirports, Dec 18 2026) */
+const STATIONS = [{"id":"AZ82","n":"Mogollon Airpark","city":"Overgaard","st":"AZ","lat":34.3993,"lon":-110.5296,"elev":6657},{"id":"1O2","n":"Lampson Field","city":"Lakeport","st":"CA","lat":38.9906,"lon":-122.901,"elev":1379},{"id":"K4S2","n":"Ken Jernstedt Airfield","city":"Hood River","st":"OR","lat":45.6726,"lon":-121.536,"elev":631},{"id":"KRTS","n":"Reno-Stead Airport","city":"Reno","st":"NV","lat":39.6674,"lon":-119.876,"elev":5050},{"id":"K67L","n":"Mesquite Airport","city":"Mesquite","st":"NV","lat":36.8331,"lon":-114.0559,"elev":1978},{"id":"6S2","n":"Florence Municipal Airport","city":"Florence","st":"OR","lat":43.9828,"lon":-124.111,"elev":51},{"id":"74V","n":"Roosevelt Municipal Airport","city":"Roosevelt","st":"UT","lat":40.2783,"lon":-110.051,"elev":5172},{"id":"9S9","n":"Lexington Airport","city":"Lexington","st":"OR","lat":45.4541,"lon":-119.69,"elev":1634},{"id":"KAAT","n":"Alturas Municipal Airport","city":"Alturas","st":"CA","lat":41.4827,"lon":-120.5657,"elev":4378},{"id":"KACV","n":"California Redwood Coast-Humboldt County Airport","city":"Arcata/Eureka","st":"CA","lat":40.9781,"lon":-124.109,"elev":221},{"id":"KAJO","n":"Corona Municipal Airport","city":"Corona","st":"CA","lat":33.8977,"lon":-117.602,"elev":533},{"id":"KALW","n":"Walla Walla Regional Airport","city":"Walla Walla","st":"WA","lat":46.0949,"lon":-118.288,"elev":1194},{"id":"KAPC","n":"Napa County Airport","city":"Napa","st":"CA","lat":38.2132,"lon":-122.281,"elev":35},{"id":"KAST","n":"Astoria Regional Airport","city":"Astoria","st":"OR","lat":46.158,"lon":-123.879,"elev":15},{"id":"KAUN","n":"Auburn Municipal Airport","city":"Auburn","st":"CA","lat":38.9548,"lon":-121.082,"elev":1539},{"id":"KAVQ","n":"Marana Regional Airport","city":"Marana","st":"AZ","lat":32.4091,"lon":-111.2162,"elev":2031},{"id":"KAWO","n":"Arlington Municipal Airport","city":"Arlington","st":"WA","lat":48.1614,"lon":-122.1584,"elev":142},{"id":"KAZC","n":"Colorado City Municipal Airport","city":"Colorado City","st":"AZ","lat":36.9592,"lon":-113.0132,"elev":4874},{"id":"KBAB","n":"Beale Air Force Base","city":"Beale Air Force Base","st":"CA","lat":39.1361,"lon":-121.437,"elev":113},{"id":"KBAM","n":"Battle Mountain Airport","city":"Battle Mountain","st":"NV","lat":40.599,"lon":-116.874,"elev":4532},{"id":"KBCE","n":"Bryce Canyon Airport","city":"Bryce Canyon","st":"UT","lat":37.7064,"lon":-112.145,"elev":7590},{"id":"KBDG","n":"Blanding Municipal Airport","city":"Blanding","st":"UT","lat":37.5833,"lon":-109.483,"elev":5868},{"id":"KBFI","n":"King County International Airport - Boeing Field","city":"Seattle","st":"WA","lat":47.527,"lon":-122.2999,"elev":21},{"id":"KBFL","n":"Meadows Field","city":"Bakersfield","st":"CA","lat":35.4336,"lon":-119.057,"elev":510},{"id":"KBHK","n":"Baker Municipal Airport","city":"Baker","st":"MT","lat":46.3466,"lon":-104.2581,"elev":2975},{"id":"KBIH","n":"Eastern Sierra Regional Airport","city":"Bishop","st":"CA","lat":37.3731,"lon":-118.364,"elev":4124},{"id":"KBIL","n":"Billings Logan International Airport","city":"Billings","st":"MT","lat":45.8089,"lon":-108.5412,"elev":3652},{"id":"KBKE","n":"Baker City Municipal Airport","city":"Baker City","st":"OR","lat":44.8373,"lon":-117.809,"elev":3373},{"id":"KBLH","n":"Blythe Airport","city":"Blythe","st":"CA","lat":33.6192,"lon":-114.717,"elev":399},{"id":"KBLI","n":"Bellingham International Airport","city":"Bellingham","st":"WA","lat":48.7928,"lon":-122.538,"elev":170},{"id":"KBLU","n":"Blue Canyon Nyack Airport","city":"Emigrant Gap","st":"CA","lat":39.275,"lon":-120.71,"elev":5284},{"id":"KBMC","n":"Brigham City Regional Airport","city":"Brigham City","st":"UT","lat":41.5524,"lon":-112.062,"elev":4229},{"id":"KBNO","n":"Burns Municipal Airport","city":"Burns","st":"OR","lat":43.5905,"lon":-118.9552,"elev":4148},{"id":"KBOI","n":"Boise Air Terminal/Gowen Field","city":"Boise","st":"ID","lat":43.5644,"lon":-116.223,"elev":2871},{"id":"KBTM","n":"Bert Mooney Airport","city":"Butte","st":"MT","lat":45.9548,"lon":-112.497,"elev":5550},{"id":"KBUR","n":"Hollywood Burbank/Bob Hope Airport","city":"Burbank","st":"CA","lat":34.2028,"lon":-118.3581,"elev":778},{"id":"KBVS","n":"Skagit Regional Airport","city":"Burlington","st":"WA","lat":48.4709,"lon":-122.421,"elev":144},{"id":"KBYI","n":"Burley Municipal Airport","city":"Burley","st":"ID","lat":42.5426,"lon":-113.772,"elev":4150},{"id":"KBZN","n":"Bozeman Yellowstone International Airport","city":"Bozeman","st":"MT","lat":45.7789,"lon":-111.1537,"elev":4473},{"id":"KC80","n":"New Coalinga Municipal Airport","city":"Coalinga","st":"CA","lat":36.1631,"lon":-120.294,"elev":622},{"id":"KC83","n":"Byron Airport","city":"Byron","st":"CA","lat":37.8265,"lon":-121.6217,"elev":79},{"id":"KCCR","n":"Buchanan Field","city":"Concord","st":"CA","lat":37.9897,"lon":-122.057,"elev":26},{"id":"KCDC","n":"Cedar City Regional Airport","city":"Cedar City","st":"UT","lat":37.701,"lon":-113.099,"elev":5622},{"id":"KCEC","n":"Jack Mc Namara Field Airport","city":"Crescent City","st":"CA","lat":41.7789,"lon":-124.2364,"elev":61},{"id":"KCGZ","n":"Casa Grande Municipal Airport","city":"Casa Grande","st":"AZ","lat":32.9549,"lon":-111.767,"elev":1464},{"id":"KCHD","n":"Chandler Municipal Airport","city":"Chandler","st":"AZ","lat":33.2691,"lon":-111.811,"elev":1243},{"id":"KCIC","n":"Chico Regional Airport","city":"Chico","st":"CA","lat":39.7956,"lon":-121.8577,"elev":240},{"id":"KCLM","n":"William R Fairchild International Airport","city":"Port Angeles","st":"WA","lat":48.1202,"lon":-123.5,"elev":291},{"id":"KCMA","n":"Camarillo Airport","city":"Camarillo","st":"CA","lat":34.2137,"lon":-119.094,"elev":77},{"id":"KCMR","n":"H.A. Clark Memorial Field","city":"Williams","st":"AZ","lat":35.3056,"lon":-112.1944,"elev":6680},{"id":"KCNO","n":"Chino Airport","city":"Chino","st":"CA","lat":33.9747,"lon":-117.637,"elev":650},{"id":"KCNY","n":"Canyonlands Regional Airport","city":"Moab","st":"UT","lat":38.755,"lon":-109.755,"elev":4557},{"id":"KCOE","n":"Coeur D'Alene Airport - Pappy Boyington Field","city":"Coeur d'Alene","st":"ID","lat":47.7743,"lon":-116.82,"elev":2320},{"id":"KCPU","n":"Calaveras Co Maury Rasmussen Field","city":"San Andreas","st":"CA","lat":38.1461,"lon":-120.648,"elev":1325},{"id":"KCRQ","n":"McClellan-Palomar Airport","city":"Carlsbad","st":"CA","lat":33.1283,"lon":-117.28,"elev":331},{"id":"KCTB","n":"Cut Bank International Airport","city":"Cut Bank","st":"MT","lat":48.6087,"lon":-112.3782,"elev":3854},{"id":"KCVH","n":"Hollister Municipal Airport","city":"Hollister","st":"CA","lat":36.8933,"lon":-121.41,"elev":230},{"id":"KCVO","n":"Corvallis Municipal Airport","city":"Corvallis","st":"OR","lat":44.4972,"lon":-123.29,"elev":250},{"id":"KCXP","n":"Carson Airport","city":"Carson City","st":"NV","lat":39.1943,"lon":-119.7343,"elev":4697},{"id":"KDAG","n":"Barstow Daggett Airport","city":"Daggett","st":"CA","lat":34.8537,"lon":-116.787,"elev":1930},{"id":"KDEW","n":"Deer Park Airport","city":"Deer Park","st":"WA","lat":47.9666,"lon":-117.427,"elev":2211},{"id":"KDIJ","n":"Driggs/Reed Memorial Airport","city":"Driggs","st":"ID","lat":43.7427,"lon":-111.0968,"elev":6229},{"id":"KDLN","n":"Dillon Airport","city":"Dillon","st":"MT","lat":45.2554,"lon":-112.553,"elev":5241},{"id":"KDLO","n":"Delano Municipal Airport","city":"Delano","st":"CA","lat":35.7456,"lon":-119.237,"elev":314},{"id":"KDLS","n":"Columbia Gorge Regional Airport","city":"Dallesport / The Dalles","st":"OR","lat":45.621,"lon":-121.1708,"elev":247},{"id":"KDMA","n":"Davis Monthan Air Force Base","city":"Tucson","st":"AZ","lat":32.1665,"lon":-110.883,"elev":2704},{"id":"KDRA","n":"Desert Rock Airport","city":"Mercury","st":"NV","lat":36.6194,"lon":-116.033,"elev":3314},{"id":"KDTA","n":"Delta Municipal Airport","city":"Delta","st":"UT","lat":39.3806,"lon":-112.508,"elev":4759},{"id":"KDUG","n":"Bisbee Douglas International Airport","city":"Douglas Bisbee","st":"AZ","lat":31.4641,"lon":-109.6046,"elev":4154},{"id":"KDVO","n":"Marin County Airport - Gnoss Field","city":"Novato","st":"CA","lat":38.1436,"lon":-122.556,"elev":2},{"id":"KDVT","n":"Phoenix Deer Valley Airport","city":"Phoenix","st":"AZ","lat":33.6883,"lon":-112.083,"elev":1478},{"id":"KDWA","n":"Yolo County Davis Woodland Winters Airport","city":"Davis/Woodland/Winters","st":"CA","lat":38.5791,"lon":-121.857,"elev":100},{"id":"E16","n":"San Martin Airport","city":"San Martin","st":"CA","lat":37.0816,"lon":-121.597,"elev":281},{"id":"KEAT","n":"Pangborn Memorial Airport","city":"Wenatchee","st":"WA","lat":47.3989,"lon":-120.207,"elev":1249},{"id":"KEDW","n":"Edwards Air Force Base","city":"Edwards","st":"CA","lat":34.9108,"lon":-117.8864,"elev":2312},{"id":"KEED","n":"Needles Airport","city":"Needles","st":"CA","lat":34.7663,"lon":-114.623,"elev":983},{"id":"KEKO","n":"Elko Regional Airport","city":"Elko","st":"NV","lat":40.8249,"lon":-115.792,"elev":5140},{"id":"KELN","n":"Bowers Field","city":"Ellensburg","st":"WA","lat":47.033,"lon":-120.531,"elev":1764},{"id":"KELY","n":"Ely Airport Yelland Field","city":"Ely","st":"NV","lat":39.2997,"lon":-114.842,"elev":6259},{"id":"KEMT","n":"San Gabriel Valley Airport","city":"El Monte","st":"CA","lat":34.0861,"lon":-118.035,"elev":296},{"id":"KENV","n":"Wendover Airport","city":"Wendover","st":"UT","lat":40.7187,"lon":-114.031,"elev":4237},{"id":"KEPH","n":"Ephrata Municipal Airport","city":"Ephrata","st":"WA","lat":47.3076,"lon":-119.516,"elev":1276},{"id":"KEUG","n":"Eugene Airport","city":"Eugene","st":"OR","lat":44.1246,"lon":-123.212,"elev":374},{"id":"KEUL","n":"Caldwell Executive Airport","city":"Caldwell","st":"ID","lat":43.6419,"lon":-116.636,"elev":2432},{"id":"KF70","n":"French Valley Airport","city":"Murrieta","st":"CA","lat":33.5742,"lon":-117.128,"elev":1350},{"id":"KFAT","n":"Fresno Yosemite International Airport","city":"Fresno","st":"CA","lat":36.7758,"lon":-119.718,"elev":336},{"id":"KFCH","n":"Fresno Chandler Executive Airport","city":"Fresno","st":"CA","lat":36.7324,"lon":-119.82,"elev":279},{"id":"KFFZ","n":"Falcon Field","city":"Mesa","st":"AZ","lat":33.4608,"lon":-111.728,"elev":1394},{"id":"KFHR","n":"Friday Harbor Airport","city":"Friday Harbor","st":"WA","lat":48.5237,"lon":-123.0246,"elev":113},{"id":"KFHU","n":"Sierra Vista Municipal Airport / Libby Army Air Field","city":"Fort Huachuca / Sierra Vista","st":"AZ","lat":31.5874,"lon":-110.3482,"elev":4719},{"id":"KFLG","n":"Flagstaff Pulliam Airport","city":"Flagstaff","st":"AZ","lat":35.1398,"lon":-111.6698,"elev":7014},{"id":"KFOM","n":"Fillmore Municipal Airport","city":"Fillmore","st":"UT","lat":38.9583,"lon":-112.363,"elev":4985},{"id":"KFUL","n":"Fullerton Municipal Airport","city":"Fullerton","st":"CA","lat":33.872,"lon":-117.98,"elev":96},{"id":"KGCN","n":"Grand Canyon National Park Airport","city":"Grand Canyon - Tusayan","st":"AZ","lat":35.9524,"lon":-112.147,"elev":6609},{"id":"KGDV","n":"Dawson Community Airport","city":"Glendive","st":"MT","lat":47.1377,"lon":-104.8069,"elev":2458},{"id":"KGEG","n":"Spokane International Airport","city":"Spokane","st":"WA","lat":47.6199,"lon":-117.534,"elev":2376},{"id":"KGEU","n":"Glendale Municipal Airport","city":"Glendale","st":"AZ","lat":33.5269,"lon":-112.295,"elev":1071},{"id":"KGGW","n":"Glasgow Valley County Airport Wokal Field","city":"Glasgow","st":"MT","lat":48.2125,"lon":-106.615,"elev":2296},{"id":"KGOO","n":"Nevada County Airport","city":"Grass Valley","st":"CA","lat":39.224,"lon":-121.003,"elev":3152},{"id":"KGPI","n":"Glacier Park International Airport","city":"Kalispell","st":"MT","lat":48.3105,"lon":-114.256,"elev":2977},{"id":"KGRF","n":"Gray Army Air Field","city":"Joint Base Lewis McChord","st":"WA","lat":47.0792,"lon":-122.581,"elev":300},{"id":"KGTF","n":"Great Falls International Airport","city":"Great Falls","st":"MT","lat":47.482,"lon":-111.371,"elev":3680},{"id":"KGYR","n":"Phoenix Goodyear Airport","city":"Goodyear","st":"AZ","lat":33.4225,"lon":-112.376,"elev":968},{"id":"KHCR","n":"Heber Valley Airport","city":"Heber","st":"UT","lat":40.4818,"lon":-111.429,"elev":5637},{"id":"KHHR","n":"Jack Northrop Field Hawthorne Municipal Airport","city":"Hawthorne","st":"CA","lat":33.9228,"lon":-118.335,"elev":66},{"id":"KHIF","n":"Hill Air Force Base","city":"Ogden","st":"UT","lat":41.124,"lon":-111.9731,"elev":4789},{"id":"KHII","n":"Lake Havasu City Airport","city":"Lake Havasu City","st":"AZ","lat":34.5705,"lon":-114.3577,"elev":783},{"id":"KHIO","n":"Portland Hillsboro Airport","city":"Portland","st":"OR","lat":45.5404,"lon":-122.95,"elev":208},{"id":"KHJO","n":"Hanford Municipal Airport","city":"Hanford","st":"CA","lat":36.3167,"lon":-119.628,"elev":240},{"id":"KHLN","n":"Helena Regional Airport","city":"Helena","st":"MT","lat":46.6068,"lon":-111.983,"elev":3877},{"id":"KHMT","n":"Hemet Ryan Airport","city":"Hemet","st":"CA","lat":33.734,"lon":-117.023,"elev":1512},{"id":"KHND","n":"Henderson Executive Airport","city":"Las Vegas","st":"NV","lat":35.9728,"lon":-115.134,"elev":2492},{"id":"KHQM","n":"Bowerman Airport","city":"Hoquiam","st":"WA","lat":46.9712,"lon":-123.937,"elev":18},{"id":"KHRI","n":"Hermiston Municipal Airport","city":"Hermiston","st":"OR","lat":45.8282,"lon":-119.259,"elev":644},{"id":"KHVR","n":"Havre City County Airport","city":"Havre","st":"MT","lat":48.5414,"lon":-109.7629,"elev":2591},{"id":"KHWD","n":"Hayward Executive Airport","city":"Hayward","st":"CA","lat":37.6592,"lon":-122.122,"elev":52},{"id":"KIDA","n":"Idaho Falls Regional Airport","city":"Idaho Falls","st":"ID","lat":43.5146,"lon":-112.071,"elev":4744},{"id":"KIGM","n":"Kingman Airport","city":"Kingman","st":"AZ","lat":35.2595,"lon":-113.938,"elev":3449},{"id":"KINS","n":"Creech Air Force Base","city":"Indian Springs","st":"NV","lat":36.5872,"lon":-115.673,"elev":3133},{"id":"KINW","n":"Winslow Lindbergh Regional Airport","city":"Winslow","st":"AZ","lat":35.0219,"lon":-110.723,"elev":4941},{"id":"KIPL","n":"Imperial County Airport","city":"Imperial","st":"CA","lat":32.8354,"lon":-115.574,"elev":-54},{"id":"KIWA","n":"Mesa Gateway Airport","city":"Mesa","st":"AZ","lat":33.3078,"lon":-111.655,"elev":1382},{"id":"KIZA","n":"Santa Ynez Airport","city":"Santa Ynez","st":"CA","lat":34.6068,"lon":-120.076,"elev":674},{"id":"KJER","n":"Jerome County Airport","city":"Jerome","st":"ID","lat":42.7267,"lon":-114.457,"elev":4053},{"id":"KKLS","n":"Southwest Washington Regional Airport","city":"Kelso","st":"WA","lat":46.118,"lon":-122.898,"elev":20},{"id":"KKNB","n":"Kanab Municipal Airport","city":"Kanab","st":"UT","lat":37.0111,"lon":-112.531,"elev":4868},{"id":"L08","n":"Borrego Valley Airport","city":"Borrego Springs","st":"CA","lat":33.259,"lon":-116.321,"elev":520},{"id":"KL35","n":"Big Bear City Airport","city":"Big Bear","st":"CA","lat":34.2638,"lon":-116.856,"elev":6752},{"id":"KL71","n":"California City Municipal Airport","city":"California City","st":"CA","lat":35.1514,"lon":-118.0161,"elev":2454},{"id":"KLAS","n":"Harry Reid International Airport","city":"Las Vegas","st":"NV","lat":36.0834,"lon":-115.1518,"elev":2181},{"id":"KLAX","n":"Los Angeles International Airport","city":"Los Angeles","st":"CA","lat":33.9425,"lon":-118.408,"elev":125},{"id":"KLGB","n":"Long Beach International Airport","city":"Long Beach","st":"CA","lat":33.8165,"lon":-118.1499,"elev":60},{"id":"KLGD","n":"La Grande/Union County Airport","city":"La Grande","st":"OR","lat":45.2902,"lon":-118.007,"elev":2717},{"id":"KLGU","n":"Logan-Cache Airport","city":"Logan","st":"UT","lat":41.7912,"lon":-111.852,"elev":4457},{"id":"KLHM","n":"Lincoln Regional Karl Harder Field","city":"Lincoln","st":"CA","lat":38.9092,"lon":-121.351,"elev":121},{"id":"KLKV","n":"Lake County Airport","city":"Lakeview","st":"OR","lat":42.1611,"lon":-120.399,"elev":4733},{"id":"KLLJ","n":"Challis Airport","city":"Challis","st":"ID","lat":44.523,"lon":-114.218,"elev":5072},{"id":"KLMT","n":"Crater Lake-Klamath Regional Airport","city":"Klamath Falls","st":"OR","lat":42.1561,"lon":-121.733,"elev":4095},{"id":"KLOL","n":"Derby Field","city":"Lovelock","st":"NV","lat":40.0664,"lon":-118.565,"elev":3904},{"id":"KLPC","n":"Lompoc Airport","city":"Lompoc","st":"CA","lat":34.6656,"lon":-120.468,"elev":88},{"id":"KLSN","n":"Los Banos Municipal Airport","city":"Los Banos","st":"CA","lat":37.0629,"lon":-120.869,"elev":121},{"id":"KLSV","n":"Nellis Air Force Base","city":"Las Vegas","st":"NV","lat":36.2362,"lon":-115.034,"elev":1870},{"id":"KLUF","n":"Luke Air Force Base","city":"Glendale","st":"AZ","lat":33.535,"lon":-112.383,"elev":1085},{"id":"KLVK","n":"Livermore Municipal Airport","city":"Livermore","st":"CA","lat":37.6934,"lon":-121.82,"elev":400},{"id":"KLVM","n":"Mission Field","city":"Livingston","st":"MT","lat":45.6994,"lon":-110.448,"elev":4660},{"id":"KLWS","n":"Lewiston Nez Perce County Airport","city":"Lewiston","st":"ID","lat":46.3745,"lon":-117.015,"elev":1442},{"id":"KLWT","n":"Lewistown Municipal Airport","city":"Lewistown","st":"MT","lat":47.0484,"lon":-109.4661,"elev":4170},{"id":"KMAE","n":"Madera Municipal Airport","city":"Madera","st":"CA","lat":36.9886,"lon":-120.112,"elev":255},{"id":"KMCC","n":"McClellan Airfield","city":"Sacramento","st":"CA","lat":38.6676,"lon":-121.401,"elev":77},{"id":"KMCE","n":"Merced Regional Macready Field","city":"Merced","st":"CA","lat":37.2847,"lon":-120.514,"elev":155},{"id":"KMER","n":"Castle Airport","city":"Merced","st":"CA","lat":37.3805,"lon":-120.568,"elev":191},{"id":"KMEV","n":"Minden-Tahoe Airport","city":"Minden","st":"NV","lat":39.0003,"lon":-119.751,"elev":4722},{"id":"KMFR","n":"Rogue Valley International-Medford Airport","city":"Medford","st":"OR","lat":42.3742,"lon":-122.873,"elev":1335},{"id":"KMHR","n":"Sacramento Mather Airport","city":"Sacramento","st":"CA","lat":38.5547,"lon":-121.298,"elev":98},{"id":"KMLF","n":"Milford Municipal-Ben and Judy Briscoe Field","city":"Milford","st":"UT","lat":38.4266,"lon":-113.012,"elev":5039},{"id":"KMLS","n":"Miles City Airport - Frank Wiley Field","city":"Miles City","st":"MT","lat":46.4273,"lon":-105.8854,"elev":2630},{"id":"KMMH","n":"Mammoth Yosemite Airport","city":"Mammoth Lakes","st":"CA","lat":37.6254,"lon":-118.8431,"elev":7135},{"id":"KMMV","n":"McMinnville Municipal Airport","city":"McMinnville","st":"OR","lat":45.1944,"lon":-123.136,"elev":163},{"id":"KMOD","n":"Modesto City Co-Harry Sham Field","city":"Modesto","st":"CA","lat":37.6258,"lon":-120.954,"elev":97},{"id":"KMPI","n":"Mariposa Yosemite Airport","city":"Mariposa","st":"CA","lat":37.5109,"lon":-120.04,"elev":2254},{"id":"KMRY","n":"Monterey Regional Airport","city":"Monterey","st":"CA","lat":36.5868,"lon":-121.8442,"elev":257},{"id":"KMSO","n":"Missoula Montana Airport","city":"Missoula","st":"MT","lat":46.9158,"lon":-114.0911,"elev":3206},{"id":"KMUO","n":"Mountain Home Air Force Base","city":"Mountain Home","st":"ID","lat":43.0436,"lon":-115.872,"elev":2996},{"id":"KMWH","n":"Grant County International Airport","city":"Moses Lake","st":"WA","lat":47.2077,"lon":-119.32,"elev":1189},{"id":"KMYF","n":"Montgomery-Gibbs Executive Airport","city":"San Diego","st":"CA","lat":32.8157,"lon":-117.14,"elev":427},{"id":"KMYL","n":"McCall Municipal Airport","city":"McCall","st":"ID","lat":44.8888,"lon":-116.1011,"elev":5024},{"id":"KMYV","n":"Yuba County Airport","city":"Marysville","st":"CA","lat":39.0978,"lon":-121.57,"elev":64},{"id":"KNFG","n":"Camp Pendleton MCAS (Munn Field) Airport","city":"Oceanside","st":"CA","lat":33.3013,"lon":-117.355,"elev":78},{"id":"KNFL","n":"Fallon Naval Air Station","city":"Fallon","st":"NV","lat":39.4166,"lon":-118.701,"elev":3934},{"id":"KNID","n":"China Lake Naws (Armitage Field) Airport","city":"China Lake","st":"CA","lat":35.6854,"lon":-117.692,"elev":2283},{"id":"KNJK","n":"El Centro NAF Airport (Vraciu Field)","city":"El Centro","st":"CA","lat":32.8292,"lon":-115.672,"elev":-42},{"id":"KNKX","n":"Miramar Marine Corps Air Station - Mitscher Field","city":"San Diego","st":"CA","lat":32.8684,"lon":-117.143,"elev":477},{"id":"KNLC","n":"Lemoore Naval Air Station (Reeves Field) Airport","city":"Lemoore","st":"CA","lat":36.333,"lon":-119.952,"elev":232},{"id":"KNRA","n":"Coupeville Nolf Airport","city":"Coupeville","st":"WA","lat":48.1883,"lon":-122.632,"elev":199},{"id":"KNRS","n":"Naval Outlying Field Imperial Beach (Ream Field)","city":"Imperial Beach","st":"CA","lat":32.5667,"lon":-117.117,"elev":24},{"id":"KNTD","n":"Point Mugu Naval Air Station (Naval Base Ventura Co)","city":"Point Mugu","st":"CA","lat":34.1203,"lon":-119.121,"elev":13},{"id":"KNUC","n":"San Clemente Island Naval Auxiliary Landing Field","city":"San Clemente Island","st":"CA","lat":33.0227,"lon":-118.588,"elev":184},{"id":"KNUQ","n":"Moffett Federal Airfield","city":"Mountain View","st":"CA","lat":37.4161,"lon":-122.049,"elev":32},{"id":"KNUW","n":"Whidbey Island Naval Air Station (Ault Field)","city":"Oak Harbor","st":"WA","lat":48.3518,"lon":-122.656,"elev":47},{"id":"KNXP","n":"Twentynine Palms Strategic Expeditionary Landing Field","city":"Twentynine Palms","st":"CA","lat":34.2962,"lon":-116.162,"elev":2051},{"id":"KNYL","n":"Yuma International Airport / Marine Corps Air Station Yuma","city":"Yuma","st":"AZ","lat":32.6509,"lon":-114.6094,"elev":213},{"id":"KNZY","n":"North Island Naval Air Station-Halsey Field","city":"San Diego","st":"CA","lat":32.6992,"lon":-117.215,"elev":26},{"id":"O22","n":"Columbia Airport","city":"Columbia","st":"CA","lat":38.0304,"lon":-120.415,"elev":2118},{"id":"KJAQ","n":"Westover Field Amador County Airport","city":"Jackson","st":"CA","lat":38.3768,"lon":-120.794,"elev":1690},{"id":"KOAK","n":"Oakland San Francisco Bay Airport","city":"Oakland","st":"CA","lat":37.7201,"lon":-122.2212,"elev":9},{"id":"KOGD","n":"Ogden Hinckley Airport","city":"Ogden","st":"UT","lat":41.1959,"lon":-112.012,"elev":4473},{"id":"KOKB","n":"Oceanside Municipal Airport","city":"Oceanside","st":"CA","lat":33.2179,"lon":-117.3517,"elev":28},{"id":"KOKH","n":"AJ Eisenberg Airport","city":"Oak Harbor","st":"WA","lat":48.2515,"lon":-122.674,"elev":193},{"id":"KOLF","n":"L M Clayton Airport","city":"Wolf Point","st":"MT","lat":48.0945,"lon":-105.575,"elev":1986},{"id":"KOLM","n":"Olympia Regional Airport","city":"Olympia","st":"WA","lat":46.9694,"lon":-122.903,"elev":209},{"id":"KOLS","n":"Nogales International Airport","city":"Nogales","st":"AZ","lat":31.4177,"lon":-110.848,"elev":3955},{"id":"KOMK","n":"Omak Airport","city":"Omak","st":"WA","lat":48.4644,"lon":-119.518,"elev":1305},{"id":"KONO","n":"Ontario Municipal Airport","city":"Ontario","st":"OR","lat":44.0198,"lon":-117.0133,"elev":2193},{"id":"KONP","n":"Newport Municipal Airport","city":"Newport","st":"OR","lat":44.5804,"lon":-124.058,"elev":160},{"id":"KONT","n":"Ontario International Airport","city":"Ontario","st":"CA","lat":34.056,"lon":-117.601,"elev":944},{"id":"KORS","n":"Orcas Island Airport","city":"Eastsound","st":"WA","lat":48.7082,"lon":-122.91,"elev":31},{"id":"KOTH","n":"Southwest Oregon Regional Airport","city":"North Bend","st":"OR","lat":43.4171,"lon":-124.246,"elev":17},{"id":"KOVE","n":"Oroville Municipal Airport","city":"Oroville","st":"CA","lat":39.4878,"lon":-121.622,"elev":192},{"id":"KOXR","n":"Oxnard Airport","city":"Oxnard","st":"CA","lat":34.2008,"lon":-119.207,"elev":45},{"id":"P14","n":"Holbrook Municipal Airport","city":"Holbrook","st":"AZ","lat":34.9407,"lon":-110.138,"elev":5262},{"id":"KPAE","n":"Seattle Paine Field International Airport","city":"Everett","st":"WA","lat":47.9063,"lon":-122.282,"elev":606},{"id":"KPAN","n":"Payson Airport","city":"Payson","st":"AZ","lat":34.2568,"lon":-111.339,"elev":5157},{"id":"KPAO","n":"Palo Alto Airport","city":"Palo Alto","st":"CA","lat":37.4611,"lon":-122.115,"elev":4},{"id":"KPDT","n":"Eastern Oregon Regional Airport at Pendleton","city":"Pendleton","st":"OR","lat":45.6951,"lon":-118.841,"elev":1497},{"id":"KPDX","n":"Portland International Airport","city":"Portland","st":"OR","lat":45.5887,"lon":-122.598,"elev":31},{"id":"KPGA","n":"Page Municipal Airport","city":"Page","st":"AZ","lat":36.9242,"lon":-111.4477,"elev":4316},{"id":"KPHX","n":"Phoenix Sky Harbor International Airport","city":"Phoenix","st":"AZ","lat":33.4353,"lon":-112.0059,"elev":1135},{"id":"KPIH","n":"Pocatello Regional Airport","city":"Pocatello","st":"ID","lat":42.9098,"lon":-112.596,"elev":4452},{"id":"KPMD","n":"Palmdale Regional Airport / USAF Plant 42 Airport","city":"Palmdale","st":"CA","lat":34.6294,"lon":-118.085,"elev":2543},{"id":"KPOC","n":"Brackett Field","city":"La Verne","st":"CA","lat":34.0916,"lon":-117.782,"elev":1011},{"id":"KPRB","n":"Paso Robles Municipal Airport","city":"Paso Robles","st":"CA","lat":35.6729,"lon":-120.627,"elev":840},{"id":"KPRC","n":"Prescott Regional Airport - Ernest A. Love Field","city":"Prescott","st":"AZ","lat":34.6535,"lon":-112.4199,"elev":5045},{"id":"KPSC","n":"Tri Cities Airport","city":"Pasco","st":"WA","lat":46.2647,"lon":-119.119,"elev":410},{"id":"KPSP","n":"Palm Springs International Airport","city":"Palm Springs","st":"CA","lat":33.8297,"lon":-116.507,"elev":477},{"id":"KPTV","n":"Porterville Municipal Airport","city":"Porterville","st":"CA","lat":36.0296,"lon":-119.063,"elev":442},{"id":"KPUC","n":"Carbon County Regional Airport / Buck Davis Field","city":"Price","st":"UT","lat":39.6139,"lon":-110.751,"elev":5957},{"id":"KPUW","n":"Pullman-Moscow Regional Airport","city":"Pullman","st":"WA","lat":46.7416,"lon":-117.1116,"elev":2556},{"id":"KPVU","n":"Provo Municipal Airport","city":"Provo","st":"UT","lat":40.2189,"lon":-111.7224,"elev":4497},{"id":"KPWT","n":"Bremerton National Airport","city":"Bremerton","st":"WA","lat":47.4902,"lon":-122.765,"elev":444},{"id":"KRAL","n":"Riverside Municipal Airport","city":"Riverside","st":"CA","lat":33.9519,"lon":-117.445,"elev":819},{"id":"KRBG","n":"Roseburg Regional Airport","city":"Roseburg","st":"OR","lat":43.2388,"lon":-123.356,"elev":529},{"id":"KRBL","n":"Red Bluff Municipal Airport","city":"Red Bluff","st":"CA","lat":40.1507,"lon":-122.252,"elev":352},{"id":"KRDD","n":"Redding Municipal Airport","city":"Redding","st":"CA","lat":40.509,"lon":-122.293,"elev":505},{"id":"KRDM","n":"Roberts Field","city":"Redmond","st":"OR","lat":44.2541,"lon":-121.15,"elev":3080},{"id":"KRHV","n":"Reid-Hillview Airport of Santa Clara County","city":"San Jose","st":"CA","lat":37.3329,"lon":-121.819,"elev":135},{"id":"KRIF","n":"Richfield Municipal Airport","city":"Richfield","st":"UT","lat":38.7341,"lon":-112.1016,"elev":5301},{"id":"KRIV","n":"March Air Reserve Base","city":"Riverside","st":"CA","lat":33.8807,"lon":-117.259,"elev":1536},{"id":"KRLD","n":"Richland Airport","city":"Richland","st":"WA","lat":46.3056,"lon":-119.304,"elev":394},{"id":"KRNM","n":"Ramona Airport","city":"Ramona","st":"CA","lat":33.0392,"lon":-116.915,"elev":1395},{"id":"KRNO","n":"Reno Tahoe International Airport","city":"Reno","st":"NV","lat":39.4991,"lon":-119.768,"elev":4415},{"id":"KRNT","n":"Renton Municipal Airport","city":"Renton","st":"WA","lat":47.4931,"lon":-122.216,"elev":32},{"id":"KRQE","n":"Window Rock Airport","city":"Window Rock","st":"AZ","lat":35.6521,"lon":-109.067,"elev":6742},{"id":"KRXE","n":"Rexburg Madison County Airport","city":"Rexburg","st":"ID","lat":43.8339,"lon":-111.805,"elev":4858},{"id":"KRYN","n":"Ryan Field","city":"Tucson","st":"AZ","lat":32.1422,"lon":-111.175,"elev":2417},{"id":"KS52","n":"Methow Valley State Airport","city":"Winthrop","st":"WA","lat":48.4249,"lon":-120.146,"elev":1706},{"id":"KSAC","n":"Sacramento Executive Airport","city":"Sacramento","st":"CA","lat":38.5125,"lon":-121.493,"elev":24},{"id":"KSAD","n":"Safford Regional Airport","city":"Safford","st":"AZ","lat":32.8548,"lon":-109.635,"elev":3179},{"id":"KSAN","n":"San Diego International Airport","city":"San Diego","st":"CA","lat":32.7336,"lon":-117.19,"elev":17},{"id":"KSBA","n":"Santa Barbara Municipal Airport","city":"Santa Barbara","st":"CA","lat":34.4262,"lon":-119.84,"elev":13},{"id":"KSBD","n":"San Bernardino International Airport","city":"San Bernardino","st":"CA","lat":34.0967,"lon":-117.2366,"elev":1159},{"id":"KSBP","n":"San Luis County Regional Airport","city":"San Luis Obispo","st":"CA","lat":35.2368,"lon":-120.642,"elev":212},{"id":"KSCK","n":"Stockton Metropolitan Airport","city":"Stockton","st":"CA","lat":37.8933,"lon":-121.2381,"elev":33},{"id":"KSDL","n":"Scottsdale Airport","city":"Scottsdale","st":"AZ","lat":33.6229,"lon":-111.911,"elev":1510},{"id":"KSDM","n":"Brown Field Municipal Airport","city":"San Diego","st":"CA","lat":32.5726,"lon":-116.98,"elev":526},{"id":"KSDY","n":"Sidney - Richland Regional Airport","city":"Sidney","st":"MT","lat":47.7051,"lon":-104.1944,"elev":1985},{"id":"KSEE","n":"Gillespie Field","city":"San Diego/El Cajon","st":"CA","lat":32.8262,"lon":-116.972,"elev":388},{"id":"KSEZ","n":"Sedona Airport","city":"Sedona","st":"AZ","lat":34.8486,"lon":-111.788,"elev":4830},{"id":"KSFF","n":"Felts Field","city":"Spokane","st":"WA","lat":47.6829,"lon":-117.3219,"elev":1953},{"id":"KSFO","n":"San Francisco International Airport","city":"San Francisco","st":"CA","lat":37.6198,"lon":-122.3748,"elev":13},{"id":"KSGU","n":"St George Regional Airport","city":"St George","st":"UT","lat":37.0364,"lon":-113.5103,"elev":2941},{"id":"KSHN","n":"Sanderson Field","city":"Shelton","st":"WA","lat":47.2336,"lon":-123.148,"elev":273},{"id":"KSIY","n":"Siskiyou County Airport","city":"Montague","st":"CA","lat":41.7814,"lon":-122.468,"elev":2648},{"id":"KSJC","n":"Mineta San Jose International Airport","city":"San Jose","st":"CA","lat":37.3625,"lon":-121.9292,"elev":62},{"id":"KSJN","n":"St Johns Industrial Air Park","city":"St Johns","st":"AZ","lat":34.5186,"lon":-109.379,"elev":5737},{"id":"KSKA","n":"Fairchild Air Force Base","city":"Spokane","st":"WA","lat":47.6151,"lon":-117.656,"elev":2461},{"id":"KSLC","n":"Salt Lake City International Airport","city":"Salt Lake City","st":"UT","lat":40.7889,"lon":-111.9799,"elev":4227},{"id":"KSLE","n":"Salem-Willamette Valley Airport/McNary Field","city":"Salem","st":"OR","lat":44.9095,"lon":-123.003,"elev":214},{"id":"KSMF","n":"Sacramento International Airport","city":"Sacramento","st":"CA","lat":38.6954,"lon":-121.591,"elev":27},{"id":"KSMN","n":"Lemhi County Airport","city":"Salmon","st":"ID","lat":45.1222,"lon":-113.882,"elev":4043},{"id":"KSMO","n":"Santa Monica Municipal Airport","city":"Santa Monica","st":"CA","lat":34.0158,"lon":-118.451,"elev":170},{"id":"KSMX","n":"Santa Maria Public Airport Captain G Allan Hancock Field","city":"Santa Maria","st":"CA","lat":34.8989,"lon":-120.457,"elev":261},{"id":"KSNA","n":"John Wayne Orange County International Airport","city":"Santa Ana","st":"CA","lat":33.6751,"lon":-117.8693,"elev":56},{"id":"KSNS","n":"Salinas Municipal Airport","city":"Salinas","st":"CA","lat":36.6628,"lon":-121.606,"elev":85},{"id":"KSOW","n":"Show Low Regional Airport","city":"Show Low","st":"AZ","lat":34.2641,"lon":-110.0071,"elev":6415},{"id":"KSPB","n":"Scappoose Industrial Airpark","city":"Scappoose","st":"OR","lat":45.771,"lon":-122.862,"elev":58},{"id":"KSQL","n":"San Carlos Airport","city":"San Carlos","st":"CA","lat":37.5131,"lon":-122.2508,"elev":5},{"id":"KSTS","n":"Charles M. Schulz Sonoma County Airport","city":"Santa Rosa","st":"CA","lat":38.509,"lon":-122.813,"elev":128},{"id":"KSUN","n":"Friedman Memorial Airport","city":"Hailey","st":"ID","lat":43.5044,"lon":-114.296,"elev":5318},{"id":"KSUU","n":"Travis Air Force Base","city":"Fairfield","st":"CA","lat":38.2627,"lon":-121.927,"elev":62},{"id":"KSVE","n":"Susanville Municipal Airport","city":"Susanville","st":"CA","lat":40.3757,"lon":-120.573,"elev":4149},{"id":"KSZT","n":"Sandpoint Airport","city":"Sandpoint","st":"ID","lat":48.2995,"lon":-116.56,"elev":2131},{"id":"KTCM","n":"McChord Air Force Base","city":"Tacoma","st":"WA","lat":47.1377,"lon":-122.476,"elev":322},{"id":"KTCY","n":"Tracy Municipal Airport","city":"Tracy","st":"CA","lat":37.689,"lon":-121.442,"elev":193},{"id":"KTIW","n":"Tacoma Narrows Airport","city":"Tacoma","st":"WA","lat":47.2674,"lon":-122.5773,"elev":294},{"id":"KTOA","n":"Zamperini Field","city":"Torrance","st":"CA","lat":33.8034,"lon":-118.34,"elev":103},{"id":"KTPH","n":"Tonopah Airport","city":"Tonopah","st":"NV","lat":38.0602,"lon":-117.087,"elev":5430},{"id":"KTRK","n":"Truckee Tahoe Airport","city":"Truckee","st":"CA","lat":39.3186,"lon":-120.1406,"elev":5900},{"id":"KTRM","n":"Jacqueline Cochran Regional Airport","city":"Palm Springs","st":"CA","lat":33.6267,"lon":-116.16,"elev":-115},{"id":"KTTD","n":"Portland Troutdale Airport","city":"Portland","st":"OR","lat":45.5494,"lon":-122.401,"elev":39},{"id":"KTUS","n":"Tucson International Airport","city":"Tucson","st":"AZ","lat":32.115,"lon":-110.9381,"elev":2643},{"id":"KTVL","n":"Lake Tahoe Airport","city":"South Lake Tahoe","st":"CA","lat":38.8939,"lon":-119.995,"elev":6264},{"id":"KTVY","n":"Bolinder Field Tooele Valley Airport","city":"Tooele","st":"UT","lat":40.6123,"lon":-112.351,"elev":4322},{"id":"KTWF","n":"Joslin Field Magic Valley Regional Airport","city":"Twin Falls","st":"ID","lat":42.4818,"lon":-114.488,"elev":4154},{"id":"KTYL","n":"Taylor Airport","city":"Taylor","st":"AZ","lat":34.4528,"lon":-110.115,"elev":5823},{"id":"KSVR","n":"South Valley Regional Airport","city":"Salt Lake City","st":"UT","lat":40.6195,"lon":-111.993,"elev":4607},{"id":"KU52","n":"Beaver Municipal Airport","city":"Beaver","st":"UT","lat":38.2307,"lon":-112.675,"elev":5863},{"id":"U55","n":"Panguitch Municipal Airport","city":"Panguitch","st":"UT","lat":37.8452,"lon":-112.392,"elev":6763},{"id":"KU96","n":"Cal Black Memorial Airport","city":"Halls Crossing","st":"UT","lat":37.4352,"lon":-110.5644,"elev":4388},{"id":"KUAO","n":"Aurora State Airport","city":"Aurora","st":"OR","lat":45.2471,"lon":-122.77,"elev":200},{"id":"KUIL","n":"Quillayute Airport","city":"Quillayute","st":"WA","lat":47.9366,"lon":-124.563,"elev":194},{"id":"KUKI","n":"Ukiah Municipal Airport","city":"Ukiah","st":"CA","lat":39.126,"lon":-123.201,"elev":614},{"id":"KVBG","n":"Vandenberg Space Force Base","city":"Lompoc","st":"CA","lat":34.7373,"lon":-120.584,"elev":369},{"id":"KVCB","n":"Nut Tree Airport","city":"Vacaville","st":"CA","lat":38.3768,"lon":-121.962,"elev":117},{"id":"KVCV","n":"Southern California Logistics Airport","city":"Victorville","st":"CA","lat":34.5975,"lon":-117.383,"elev":2885},{"id":"KVEL","n":"Vernal Regional Airport","city":"Vernal","st":"UT","lat":40.4362,"lon":-109.5117,"elev":5278},{"id":"KVGT","n":"North Las Vegas Airport","city":"Las Vegas","st":"NV","lat":36.2091,"lon":-115.194,"elev":2205},{"id":"KVIS","n":"Visalia Municipal Airport","city":"Visalia","st":"CA","lat":36.3187,"lon":-119.393,"elev":295},{"id":"KVNY","n":"Van Nuys Airport","city":"Van Nuys","st":"CA","lat":34.2098,"lon":-118.49,"elev":802},{"id":"KVUO","n":"Pearson Field","city":"Vancouver","st":"WA","lat":45.6205,"lon":-122.656,"elev":25},{"id":"KWHP","n":"Whiteman Airport","city":"Pacoima","st":"CA","lat":34.2593,"lon":-118.413,"elev":1003},{"id":"KWJF","n":"General William J Fox Airfield","city":"Lancaster","st":"CA","lat":34.7411,"lon":-118.219,"elev":2351},{"id":"KWMC","n":"Winnemucca Municipal Airport","city":"Winnemucca","st":"NV","lat":40.8966,"lon":-117.806,"elev":4308},{"id":"KWVI","n":"Watsonville Municipal Airport","city":"Watsonville","st":"CA","lat":36.9357,"lon":-121.79,"elev":163},{"id":"KYKM","n":"Yakima Air Terminal McAllister Field","city":"Yakima","st":"WA","lat":46.5682,"lon":-120.544,"elev":1099},{"id":"KL52","n":"Oceano County Airport","city":"Oceano","st":"CA","lat":35.1014,"lon":-120.622,"elev":15}];
+</script>
+<script>
+"use strict";
+/*PURE-START*/
+/* ---------- geo ---------- */
+const D2R = Math.PI / 180;
+function havNM(lat1, lon1, lat2, lon2) {
+  const dLat = (lat2 - lat1) * D2R, dLon = (lon2 - lon1) * D2R;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * D2R) * Math.cos(lat2 * D2R) * Math.sin(dLon / 2) ** 2;
+  return 3440.065 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const y = Math.sin((lon2 - lon1) * D2R) * Math.cos(lat2 * D2R);
+  const x = Math.cos(lat1 * D2R) * Math.sin(lat2 * D2R) - Math.sin(lat1 * D2R) * Math.cos(lat2 * D2R) * Math.cos((lon2 - lon1) * D2R);
+  return (Math.atan2(y, x) / D2R + 360) % 360;
+}
+const CARD16 = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+function cardinal(deg) { return CARD16[Math.round(deg / 22.5) % 16]; }
+function pad3(n) { return String(Math.round(n) % 360 || 360).padStart(3, "0"); }
+function fmtDist(nm) { return nm < 10 ? nm.toFixed(1) : String(Math.round(nm)); }
+
+/* ---------- METAR / TAF token decode ---------- */
+const WX_WORDS = {
+  RA:"rain", SN:"snow", DZ:"drizzle", FG:"fog", BR:"mist", HZ:"haze", FU:"smoke",
+  TS:"thunderstorm", SH:"showers", FZ:"freezing", GR:"hail", GS:"small hail",
+  PL:"ice pellets", IC:"ice crystals", SG:"snow grains", UP:"unknown precip",
+  VA:"volcanic ash", DU:"dust", SA:"sand", PY:"spray", SQ:"squall", FC:"funnel cloud",
+  SS:"sandstorm", DS:"duststorm", PO:"dust whirls", BL:"blowing", DR:"low drifting",
+  MI:"shallow", BC:"patches", PR:"partial", VC:"in vicinity"
+};
+function decodeWx(tok) {
+  let s = tok, inten = "";
+  if (s.startsWith("+")) { inten = "heavy "; s = s.slice(1); }
+  else if (s.startsWith("-")) { inten = "light "; s = s.slice(1); }
+  const words = [];
+  while (s.length >= 2) {
+    const code = s.slice(0, 2);
+    if (!WX_WORDS[code]) return null;
+    words.push(WX_WORDS[code]);
+    s = s.slice(2);
+  }
+  if (s.length) return null;
+  return inten + words.join(" ");
+}
+function parseVisToken(tok) {
+  let m = tok.match(/^([MP])?(\d+)\/(\d+)SM$/);
+  if (m) return { vis: +m[2] / +m[3], visStr: (m[1] === "M" ? "<" : m[1] === "P" ? ">" : "") + m[2] + "/" + m[3] + " SM" };
+  m = tok.match(/^([MP])?(\d+)SM$/);
+  if (m) return { vis: +m[2], visStr: (m[1] === "P" ? ">" : m[1] === "M" ? "<" : "") + m[2] + " SM" };
+  m = tok.match(/^(\d{4})$/); /* meters (non-US) */
+  if (m) { const sm = +m[1] / 1609.34; return { vis: sm, visStr: (sm >= 6 ? ">6" : sm.toFixed(1)) + " SM" }; }
+  return null;
+}
+/* Decode the condition tokens shared by METAR and TAF groups. */
+function decodeConditions(tokens) {
+  const d = { windDir: null, windSpd: null, gust: null, vrb: false, calm: false,
+    vis: null, visStr: null, wx: [], clouds: [], ceiling: null, skyClear: false,
+    temp: null, dew: null, altim: null };
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    let m;
+    if (tok === "RMK") break;
+    if ((m = tok.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/))) {
+      if (m[1] === "VRB") d.vrb = true; else d.windDir = +m[1];
+      d.windSpd = +m[2]; d.gust = m[3] ? +m[3] : null;
+      if (d.windDir === 0 && d.windSpd === 0) d.calm = true;
+    } else if ((m = tok.match(/^\d{3}V\d{3}$/))) {
+      /* variable wind sector — note only */
+      d.windVar = tok;
+    } else if (tok === "CAVOK") {
+      d.vis = 6.2; d.visStr = ">6 SM"; d.skyClear = true;
+    } else if (/^(SKC|CLR|NSC|NCD)$/.test(tok)) {
+      d.skyClear = true;
+    } else if ((m = tok.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})/))) {
+      const base = +m[2] * 100;
+      d.clouds.push({ cover: m[1], base });
+      if (["BKN", "OVC", "VV"].includes(m[1]) && (d.ceiling === null || base < d.ceiling)) d.ceiling = base;
+    } else if ((m = tok.match(/^(M?\d{2})\/(M?\d{2})$/))) {
+      const conv = s => s.startsWith("M") ? -(+s.slice(1)) : +s;
+      d.temp = conv(m[1]); d.dew = conv(m[2]);
+    } else if ((m = tok.match(/^A(\d{4})$/))) {
+      d.altim = +m[1] / 100;
+    } else if ((m = tok.match(/^Q(\d{4})$/))) {
+      d.altim = +m[1] * 0.02953;
+    } else if (/^\d+$/.test(tok) && tokens[i + 1] && /^\d+\/\d+SM$/.test(tokens[i + 1])) {
+      const frac = parseVisToken(tokens[i + 1]);
+      d.vis = +tok + frac.vis;
+      d.visStr = tok + " " + tokens[i + 1].replace("SM", "") + " SM";
+      i++;
+    } else if (parseVisToken(tok)) {
+      const v = parseVisToken(tok); d.vis = v.vis; d.visStr = v.visStr;
+    } else {
+      const wx = decodeWx(tok);
+      if (wx) d.wx.push(wx);
+    }
+  }
+  return d;
+}
+function flightCategory(ceiling, vis) {
+  if (ceiling === null && vis === null) return null;
+  if ((ceiling !== null && ceiling < 500) || (vis !== null && vis < 1)) return "LIFR";
+  if ((ceiling !== null && ceiling < 1000) || (vis !== null && vis < 3)) return "IFR";
+  if ((ceiling !== null && ceiling <= 3000) || (vis !== null && vis <= 5)) return "MVFR";
+  return "VFR";
+}
+function obsDateFromToken(tok, now) {
+  const m = tok.match(/^(\d{2})(\d{2})(\d{2})Z$/);
+  if (!m) return null;
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]));
+  if (d - now > 12 * 3600e3) d.setUTCMonth(d.getUTCMonth() - 1);
+  return d;
+}
+function parseMetar(raw, now) {
+  now = now || new Date();
+  const clean = raw.trim().replace(/\s+/g, " ");
+  const tokens = clean.split(" ");
+  let idx = 0;
+  if (tokens[idx] === "METAR" || tokens[idx] === "SPECI") idx++;
+  const id = tokens[idx++] || "";
+  let obs = null;
+  if (tokens[idx] && /^\d{6}Z$/.test(tokens[idx])) obs = obsDateFromToken(tokens[idx++], now);
+  if (tokens[idx] === "AUTO" || tokens[idx] === "COR") idx++;
+  const d = decodeConditions(tokens.slice(idx));
+  d.id = id; d.raw = clean; d.obsTime = obs ? obs.getTime() : null;
+  d.cat = flightCategory(d.ceiling, d.vis);
+  return d;
+}
+function windStr(d) {
+  if (d.windSpd === null) return "—";
+  if (d.calm || d.windSpd === 0) return "Calm";
+  const dir = d.vrb ? "VRB" : pad3(d.windDir) + "°";
+  return dir + " at " + d.windSpd + (d.gust ? " G" + d.gust : "") + " kt";
+}
+function ceilingStr(d) {
+  if (d.ceiling !== null) return d.ceiling.toLocaleString() + " ft";
+  if (d.clouds.length) {
+    const lowest = d.clouds.reduce((a, c) => c.base < a.base ? c : a);
+    return "No ceiling · " + lowest.cover + " " + lowest.base.toLocaleString();
+  }
+  return d.skyClear ? "Clear" : "—";
+}
+/* Density altitude: PA from altimeter, DA = PA + 120*(OAT - ISA at PA) */
+function densityAlt(elevFt, altimInHg, oatC) {
+  if (elevFt === null || altimInHg === null || oatC === null) return null;
+  const pa = elevFt + (29.92 - altimInHg) * 1000;
+  const isa = 15 - 1.98 * pa / 1000;
+  return { pa: Math.round(pa), da: Math.round(pa + 120 * (oatC - isa)) };
+}
+
+/* ---------- TAF parse ---------- */
+function tafTime(ddhh, ref) {
+  const d = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), +ddhh.slice(0, 2), +ddhh.slice(2, 4) % 24));
+  if (+ddhh.slice(2, 4) === 24) d.setUTCDate(d.getUTCDate() + 1);
+  if (d - ref < -15 * 24 * 3600e3) d.setUTCMonth(d.getUTCMonth() + 1);
+  if (d - ref > 15 * 24 * 3600e3) d.setUTCMonth(d.getUTCMonth() - 1);
+  return d;
+}
+function parseTaf(raw, now) {
+  now = now || new Date();
+  const clean = raw.replace(/\s+/g, " ").trim().replace(/=$/, "");
+  const tokens = clean.split(" ");
+  let idx = 0;
+  if (tokens[idx] === "TAF") idx++;
+  if (tokens[idx] === "AMD" || tokens[idx] === "COR") idx++;
+  const id = tokens[idx++] || "";
+  let issue = null;
+  if (tokens[idx] && /^\d{6}Z$/.test(tokens[idx])) issue = obsDateFromToken(tokens[idx++], now);
+  let validFrom = null, validTo = null;
+  const vm = tokens[idx] && tokens[idx].match(/^(\d{4})\/(\d{4})$/);
+  if (vm) { validFrom = tafTime(vm[1], now); validTo = tafTime(vm[2], now); idx++; }
+  /* split remaining tokens into groups */
+  const groups = [];
+  let cur = { kind: "BASE", from: validFrom, to: validTo, tokens: [] };
+  groups.push(cur);
+  for (; idx < tokens.length; idx++) {
+    const tok = tokens[idx];
+    let m;
+    if ((m = tok.match(/^FM(\d{2})(\d{2})(\d{2})$/))) {
+      const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]));
+      if (from - now < -15 * 24 * 3600e3) from.setUTCMonth(from.getUTCMonth() + 1);
+      cur = { kind: "FM", from, to: validTo, tokens: [] };
+      groups.push(cur);
+    } else if (tok === "TEMPO" || tok === "BECMG") {
+      const kind = tok;
+      const pm = tokens[++idx] && tokens[idx].match(/^(\d{4})\/(\d{4})$/);
+      cur = { kind, from: pm ? tafTime(pm[1], now) : null, to: pm ? tafTime(pm[2], now) : null, tokens: [] };
+      groups.push(cur);
+    } else if ((m = tok.match(/^PROB(\d{2})$/))) {
+      let kind = "PROB" + m[1];
+      if (tokens[idx + 1] === "TEMPO") { kind += " TEMPO"; idx++; }
+      const pm = tokens[++idx] && tokens[idx].match(/^(\d{4})\/(\d{4})$/);
+      cur = { kind, from: pm ? tafTime(pm[1], now) : null, to: pm ? tafTime(pm[2], now) : null, tokens: [] };
+      groups.push(cur);
+    } else {
+      cur.tokens.push(tok);
+    }
+  }
+  /* FM groups end where the next FM begins */
+  const fms = groups.filter(g => g.kind === "FM" || g.kind === "BASE");
+  fms.forEach((g, i) => { if (fms[i + 1]) g.to = fms[i + 1].from; });
+  groups.forEach(g => {
+    g.cond = decodeConditions(g.tokens);
+    g.cat = flightCategory(g.cond.ceiling, g.cond.vis);
+  });
+  return { id, raw: clean, issueTime: issue ? issue.getTime() : null, validFrom, validTo, groups };
+}
+
+/* ---------- winds aloft interpolation (pressure levels -> altitude) ---------- */
+const LEVEL_ALT = { 1000: 360, 925: 2500, 850: 4800, 700: 9900, 600: 13800, 500: 18200 };
+function windAtAlt(levels, altFt) {
+  /* levels: [{alt, dir, spd, temp}] sorted by alt; interpolate u/v + temp */
+  if (!levels.length) return null;
+  const uv = l => {
+    const r = l.dir * D2R;
+    return { u: -l.spd * Math.sin(r), v: -l.spd * Math.cos(r), temp: l.temp };
+  };
+  let a, b, f;
+  if (altFt <= levels[0].alt) { a = b = levels[0]; f = 0; }
+  else if (altFt >= levels[levels.length - 1].alt) { a = b = levels[levels.length - 1]; f = 0; }
+  else {
+    for (let i = 0; i < levels.length - 1; i++) {
+      if (altFt >= levels[i].alt && altFt <= levels[i + 1].alt) {
+        a = levels[i]; b = levels[i + 1];
+        f = (altFt - a.alt) / (b.alt - a.alt);
+        break;
+      }
+    }
+  }
+  const ua = uv(a), ub = uv(b);
+  const u = ua.u + (ub.u - ua.u) * f, v = ua.v + (ub.v - ua.v) * f;
+  const spd = Math.hypot(u, v);
+  const dir = (Math.atan2(-u, -v) / D2R + 360) % 360;
+  const temp = (ua.temp !== null && ub.temp !== null) ? ua.temp + (ub.temp - ua.temp) * f : null;
+  return { dir: Math.round(dir), spd: Math.round(spd), temp: temp === null ? null : Math.round(temp) };
+}
+function windComponents(wind, trackDeg) {
+  /* wind.dir is FROM; positive head = headwind, positive cross = from the right */
+  const rel = (wind.dir - trackDeg) * D2R;
+  return { head: Math.round(wind.spd * Math.cos(rel)), cross: Math.round(wind.spd * Math.sin(rel)) };
+}
+
+/* ---------- sunrise / sunset / civil twilight (NOAA algorithm) ---------- */
+function sunEvent(date, lat, lon, zenith, isRise) {
+  const rad = D2R, deg = 1 / D2R;
+  const start = Date.UTC(date.getFullYear(), 0, 0);
+  const N = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86400e3);
+  const lngHour = lon / 15;
+  const t = N + ((isRise ? 6 : 18) - lngHour) / 24;
+  const M = (0.9856 * t) - 3.289;
+  let L = M + (1.916 * Math.sin(M * rad)) + (0.020 * Math.sin(2 * M * rad)) + 282.634;
+  L = ((L % 360) + 360) % 360;
+  let RA = Math.atan(0.91764 * Math.tan(L * rad)) * deg;
+  RA = ((RA % 360) + 360) % 360;
+  RA += (Math.floor(L / 90) * 90) - (Math.floor(RA / 90) * 90);
+  RA /= 15;
+  const sinDec = 0.39782 * Math.sin(L * rad);
+  const cosDec = Math.cos(Math.asin(sinDec));
+  const cosH = (Math.cos(zenith * rad) - (sinDec * Math.sin(lat * rad))) / (cosDec * Math.cos(lat * rad));
+  if (cosH > 1 || cosH < -1) return null;
+  let H = isRise ? 360 - Math.acos(cosH) * deg : Math.acos(cosH) * deg;
+  H /= 15;
+  const T = H + RA - (0.06571 * t) - 6.622;
+  let UT = T - lngHour;
+  UT = ((UT % 24) + 24) % 24;
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  d.setUTCMinutes(Math.round(UT * 60));
+  /* UT clock time may belong to adjacent UTC day vs local date; nudge into local day window */
+  const localMid = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  while (d.getTime() < localMid - 12 * 3600e3) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getTime() > localMid + 36 * 3600e3) d.setUTCDate(d.getUTCDate() - 1);
+  return d;
+}
+function sunTimes(date, lat, lon) {
+  return {
+    civilBegin: sunEvent(date, lat, lon, 96, true),
+    sunrise: sunEvent(date, lat, lon, 90.833, true),
+    sunset: sunEvent(date, lat, lon, 90.833, false),
+    civilEnd: sunEvent(date, lat, lon, 96, false)
+  };
+}
+/*PURE-END*/
+</script>
+<script>
+"use strict";
+/* ================= state ================= */
+const DEMO_POS = { lat: 36.6628, lon: -121.606 }; /* KSNS Salinas */
+const state = {
+  mode: "wait", /* wait | live | demo-auto | demo-manual */
+  pos: { lat: DEMO_POS.lat, lon: DEMO_POS.lon, altFt: null, gsKt: null, track: null, ts: 0 },
+  liveFix: null,
+  metars: {},        /* id -> decoded + fetchedAt */
+  tafs: {},          /* id -> parsed + fetchedAt */
+  winds: null,       /* {levels, hourUTC, fetchedAt, lat, lon} */
+  lastFetchOk: 0,
+  fetchFailed: false,
+  fetching: false,
+  fetchCenter: null, /* {lat, lon, idsKey} of last METAR fetch */
+  stack: [{ name: "home", focus: 0 }]
+};
+const $app = document.getElementById("app");
+const $pill = document.getElementById("gpspill");
+const $demoBanner = document.getElementById("demobanner");
+const $staleBanner = document.getElementById("stalebanner");
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function nearestStations(n) {
+  const { lat, lon } = state.pos;
+  return STATIONS
+    .map(s => ({ ...s, dist: havNM(lat, lon, s.lat, s.lon), brg: bearingDeg(lat, lon, s.lat, s.lon) }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, n);
+}
+function stationById(id) { return STATIONS.find(s => s.id === id) || null; }
+function withDist(s) {
+  return { ...s, dist: havNM(state.pos.lat, state.pos.lon, s.lat, s.lon),
+           brg: bearingDeg(state.pos.lat, state.pos.lon, s.lat, s.lon) };
+}
+/* fetch id: 3-char FAA ids get a K prefix for METAR/TAF services */
+function svcId(id) { return id.length === 3 ? "K" + id : id; }
+function fmtClock(ts) {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+function fmtAge(ts) {
+  if (!ts) return "no time";
+  const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (min < 1) return "just now";
+  if (min < 90) return min + " min old";
+  return (min / 60).toFixed(1) + " h old";
+}
+function ageClass(ts) {
+  if (!ts) return "veryold";
+  const min = (Date.now() - ts) / 60000;
+  return min > 120 ? "veryold" : min > 75 ? "old" : "";
+}
+
+/* ================= cache (last good weather, survives offline) ================= */
+const CACHE_KEY = "wxmini-cache-v1";
+function saveCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      metars: state.metars, tafs: state.tafs, winds: state.winds,
+      lastFetchOk: state.lastFetchOk
+    }));
+  } catch (e) { /* storage unavailable — in-memory only */ }
+}
+function loadCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (!c) return;
+    state.metars = c.metars || {};
+    state.tafs = c.tafs || {};
+    state.winds = c.winds || null;
+    state.lastFetchOk = c.lastFetchOk || 0;
+  } catch (e) { /* ignore */ }
+}
+
+/* ================= weather fetch =================
+   aviationweather.gov sends no CORS header (verified Dec 18 2026), so a
+   browser cannot read it. METARs come from the VATSIM relay of the same
+   NOAA reports (fresh, CORS-open), falling back to api.weather.gov.
+   TAFs come from api.weather.gov products. The FD winds-aloft product was
+   discontinued with the NAM retirement, so winds aloft are model pressure-
+   level winds from Open-Meteo, interpolated to altitude. */
+async function fetchMetars(stations) {
+  const ids = stations.map(s => svcId(s.id));
+  let raws = [];
+  try {
+    const r = await fetch("https://metar.vatsim.net/" + ids.join(","), { cache: "no-store" });
+    if (!r.ok) throw new Error("metar http " + r.status);
+    raws = (await r.text()).split("\n").map(s => s.trim()).filter(Boolean);
+    if (!raws.length) throw new Error("metar empty");
+  } catch (e) {
+    /* fallback: NWS per-station latest observation */
+    raws = [];
+    await Promise.all(stations.slice(0, 6).map(async s => {
+      try {
+        const r = await fetch("https://api.weather.gov/stations/" + svcId(s.id) + "/observations/latest",
+          { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
+        if (!r.ok) return;
+        const j = await r.json();
+        const raw = j && j.properties && j.properties.rawMessage;
+        if (raw) raws.push(raw);
+      } catch (err) { /* keep going */ }
+    }));
+    if (!raws.length) throw e;
+  }
+  const now = Date.now();
+  const bySvc = {};
+  stations.forEach(s => { bySvc[svcId(s.id)] = s.id; });
+  let got = 0;
+  raws.forEach(raw => {
+    const d = parseMetar(raw);
+    const localId = bySvc[d.id] || d.id;
+    const prev = state.metars[localId];
+    /* never replace a fresher report with an older one */
+    if (!prev || (d.obsTime || 0) >= (prev.obsTime || 0)) {
+      d.fetchedAt = now;
+      state.metars[localId] = d;
+      got++;
+    }
+  });
+  return got;
+}
+async function fetchTafOne(station) {
+  const loc = station.id.replace(/^K/, "");
+  const listR = await fetch("https://api.weather.gov/products/types/TAF/locations/" + loc,
+    { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
+  if (!listR.ok) return false;
+  const list = await listR.json();
+  const first = list && list["@graph"] && list["@graph"][0];
+  if (!first) return false;
+  const prodR = await fetch(first["@id"], { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
+  if (!prodR.ok) return false;
+  const prod = await prodR.json();
+  const text = (prod.productText || "").replace(/\s+/g, " ");
+  const m = text.match(/TAF(?:\s+(?:AMD|COR))?\s+[A-Z0-9]{3,4}\s+\d{6}Z[^=]*/);
+  if (!m) return false;
+  const parsed = parseTaf(m[0]);
+  parsed.fetchedAt = Date.now();
+  state.tafs[station.id] = parsed;
+  return true;
+}
+async function fetchTafs(stations) {
+  /* try the 6 nearest, keep the first 2 that actually have a TAF */
+  let found = 0;
+  for (const s of stations.slice(0, 6)) {
+    if (found >= 2) break;
+    try { if (await fetchTafOne(s)) found++; } catch (e) { /* next */ }
+  }
+  return found;
+}
+async function fetchWinds() {
+  const { lat, lon } = state.pos;
+  const levels = [925, 850, 700, 600];
+  const vars = levels.flatMap(p =>
+    ["wind_speed_" + p + "hPa", "wind_direction_" + p + "hPa", "temperature_" + p + "hPa"]).join(",");
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(3) +
+    "&longitude=" + lon.toFixed(3) + "&hourly=" + vars +
+    "&wind_speed_unit=kn&forecast_days=2&timezone=UTC";
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error("winds http " + r.status);
+  const j = await r.json();
+  const h = j.hourly;
+  const nowUTC = new Date();
+  const hourKey = nowUTC.toISOString().slice(0, 13) + ":00";
+  let i = h.time.indexOf(hourKey);
+  if (i < 0) i = 0;
+  state.winds = {
+    hourUTC: h.time[i],
+    fetchedAt: Date.now(),
+    lat, lon,
+    levels: levels.map(p => ({
+      alt: LEVEL_ALT[p],
+      dir: h["wind_direction_" + p + "hPa"][i],
+      spd: h["wind_speed_" + p + "hPa"][i],
+      temp: h["temperature_" + p + "hPa"][i]
+    })).filter(l => l.dir !== null && l.spd !== null)
+  };
+}
+async function refreshWeather(manual) {
+  if (state.fetching) return;
+  state.fetching = true;
+  updateBanners();
+  const near = nearestStations(12);
+  const results = await Promise.allSettled([
+    fetchMetars(near),
+    fetchTafs(near),
+    fetchWinds()
+  ]);
+  state.fetching = false;
+  const metarOk = results[0].status === "fulfilled" && results[0].value > 0;
+  if (metarOk || results[2].status === "fulfilled") {
+    state.lastFetchOk = Date.now();
+    state.fetchFailed = !metarOk;
+    state.fetchCenter = { lat: state.pos.lat, lon: state.pos.lon,
+      idsKey: near.slice(0, 6).map(s => s.id).join(",") };
+    saveCache();
+  } else {
+    state.fetchFailed = true;
+  }
+  render(false);
+}
+/* refetch when the nearest-station set changes (e.g. you flew to Utah) */
+let lastAutoFetch = 0;
+function maybeRefetchForPosition() {
+  if (state.fetching || Date.now() - lastAutoFetch < 60000) return;
+  const c = state.fetchCenter;
+  if (!c) return;
+  const moved = havNM(c.lat, c.lon, state.pos.lat, state.pos.lon);
+  const idsKey = nearestStations(6).map(s => s.id).join(",");
+  if (moved > 25 || idsKey !== c.idsKey) {
+    lastAutoFetch = Date.now();
+    refreshWeather(false);
+  }
+}
+</script>
+<script>
+"use strict";
+/* ================= rendering ================= */
+function catBadge(cat) {
+  return cat ? '<span class="cat cat-' + cat + '">' + cat + "</span>"
+             : '<span class="cat cat-UNK">NO RPT</span>';
+}
+function distBrg(s) {
+  if (s.dist < 0.5) return "here";
+  return fmtDist(s.dist) + " NM " + cardinal(s.brg) + " (" + pad3(s.brg) + "°)";
+}
+function posSummary() {
+  const near = nearestStations(1)[0];
+  if (!near) return "";
+  const fromBrg = bearingDeg(near.lat, near.lon, state.pos.lat, state.pos.lon);
+  const where = near.dist < 1 ? "at <b>" + esc(near.id) + "</b>"
+    : "<b>" + fmtDist(near.dist) + " NM " + cardinal(fromBrg) + "</b> of <b>" + esc(near.id) +
+      "</b> " + esc(near.city) + ", " + esc(near.st);
+  let extra = "";
+  if (state.pos.altFt !== null) extra += " · " + Math.round(state.pos.altFt).toLocaleString() + " ft GPS";
+  if (state.pos.gsKt !== null && state.pos.gsKt > 5)
+    extra += " · " + Math.round(state.pos.gsKt) + " kt" +
+      (state.pos.track !== null ? " trk " + pad3(state.pos.track) + "°" : "");
+  return where + extra;
+}
+function stationRow(s, showAge) {
+  const m = state.metars[s.id];
+  const t2 = m
+    ? esc(windStr(m)) + " · vis " + esc(m.visStr || "—") + " · " + esc(ceilingStr(m)) +
+      (showAge ? ' · <span class="' + ageClass(m.obsTime) + '">' + fmtAge(m.obsTime) + "</span>" : "")
+    : "No report yet — tap Refresh";
+  return '<button class="row" data-act="station" data-arg="' + esc(s.id) + '">' +
+    '<span class="grow"><span class="t1">' + esc(s.id) + ' <span class="dist">' + distBrg(s) + "</span></span>" +
+    '<span class="t2" style="display:block">' + esc(s.city) + ", " + esc(s.st) + " · " + t2 + "</span></span>" +
+    catBadge(m && m.cat) + '<span class="chev">›</span></button>';
+}
+function menuRow(act, title, sub) {
+  return '<button class="row" data-act="' + act + '"><span class="grow">' +
+    '<span class="t1">' + title + '</span>' +
+    (sub ? '<span class="t2" style="display:block">' + sub + "</span>" : "") +
+    '</span><span class="chev">›</span></button>';
+}
+function backRow() {
+  return '<button class="row" data-act="back"><span class="grow"><span class="t1">‹ Back</span></span></button>';
+}
+function nearestCard(s) {
+  const m = state.metars[s.id];
+  if (!m) {
+    return '<button class="card" data-act="station" data-arg="' + esc(s.id) + '">' +
+      "<h2>Nearest weather</h2>" +
+      '<div class="bigid">' + esc(s.id) + ' <span class="dist">' + distBrg(s) + "</span></div>" +
+      '<div class="stname">' + esc(s.n) + " · " + esc(s.city) + ", " + esc(s.st) + "</div>" +
+      '<div class="wxline">' + (state.fetching ? "Fetching weather…" : "No report received yet.") + "</div></button>";
+  }
+  const da = densityAlt(s.elev, m.altim, m.temp);
+  const cell = (k, v) => '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + "</div></div>";
+  return '<button class="card" data-act="station" data-arg="' + esc(s.id) + '">' +
+    "<h2>Nearest weather</h2>" +
+    '<div class="bigid">' + esc(s.id) + catBadge(m.cat) +
+      ' <span class="dist">' + distBrg(s) + "</span></div>" +
+    '<div class="stname">' + esc(s.n) + " · " + esc(s.city) + ", " + esc(s.st) +
+      " · elev " + s.elev.toLocaleString() + " ft</div>" +
+    '<div class="grid">' +
+      cell("Wind", esc(windStr(m))) +
+      cell("Visibility", esc(m.visStr || "—")) +
+      cell("Ceiling", esc(ceilingStr(m))) +
+      cell("Temp / Dew", (m.temp === null ? "—" : m.temp + "° / " + m.dew + "°C")) +
+      cell("Altimeter", m.altim === null ? "—" : m.altim.toFixed(2)) +
+      cell("Density alt", da ? da.da.toLocaleString() + " <small>ft</small>" : "—") +
+    "</div>" +
+    (m.wx.length ? '<div class="wxline">' + esc(m.wx.join(", ")) + "</div>" : "") +
+    '<div class="ageline">METAR <span class="' + ageClass(m.obsTime) + '">' + fmtAge(m.obsTime) +
+      "</span> (" + fmtClock(m.obsTime) + " local) · Enter for detail</div>" +
+    "</button>";
+}
+function screenHome() {
+  const near = nearestStations(12);
+  const demo = state.mode === "demo-manual";
+  let html = '<div class="posline"><span class="lab">' +
+    (state.mode === "live" ? "Your position — updating live" :
+     state.mode === "wait" ? "Locating — showing Salinas until GPS locks" :
+     "Demo position") + "</span>" + posSummary() + "</div>";
+  html += nearestCard(near[0]);
+  html += '<div class="secttl">Next nearest</div>';
+  html += near.slice(1, 4).map(s => stationRow(s, true)).join("");
+  html += '<div class="secttl">Weather tools</div>';
+  html += menuRow("stations", "All nearest stations", "12 closest reporting fields, live distance");
+  html += menuRow("tafs", "TAFs", "Forecasts for the nearest TAF fields");
+  html += menuRow("winds", "Winds aloft", "3 / 6 / 9 / 12k at your position + headwind");
+  html += menuRow("density", "Density altitude", "Nearest 5 fields — LSA climb warning");
+  html += menuRow("twilight", "Twilight", "Sunrise, sunset, civil twilight here");
+  html += menuRow("refresh", state.fetching ? "Refreshing…" : "Refresh now",
+    state.lastFetchOk ? "Last update " + fmtClock(state.lastFetchOk) + " (" + fmtAge(state.lastFetchOk) + ")" : "No successful update yet");
+  if (demo)
+    html += menuRow("demo", "Demo: ON (locked) — tap for live GPS",
+      "Showing Salinas, CA regardless of GPS");
+  else if (state.mode === "demo-auto")
+    html += menuRow("demo", "Demo: AUTO (no GPS) — tap to lock Salinas",
+      "Live GPS takes over automatically when a fix arrives");
+  else if (state.mode === "wait")
+    html += menuRow("demo", "Demo: locating GPS… — tap for Salinas demo",
+      "Showing Salinas until GPS locks");
+  else
+    html += menuRow("demo", "Demo: OFF — tap for Salinas demo",
+      "Currently using live GPS position");
+  html += menuRow("about", "About & sources", "Data age, GPS tracking, disclaimer");
+  return html;
+}
+function screenStations() {
+  const near = nearestStations(12);
+  return '<div class="posline"><span class="lab">Nearest stations</span>' + posSummary() + "</div>" +
+    near.map(s => stationRow(s, true)).join("") + backRow();
+}
+function screenStation(id) {
+  const base = stationById(id);
+  if (!base) return backRow();
+  const s = withDist(base);
+  const m = state.metars[id];
+  const sun = sunTimes(new Date(), s.lat, s.lon);
+  let html = '<div class="posline"><span class="lab">Station detail</span><b>' + esc(s.id) + "</b> · " +
+    distBrg(s) + " from you</div>";
+  html += '<div class="card"><h2>' + esc(s.n) + " · " + esc(s.city) + ", " + esc(s.st) + "</h2>";
+  if (!m) {
+    html += '<div class="wxline">No METAR received for ' + esc(s.id) + " yet.</div>" +
+      '<div class="sub">It may not report, or the last fetch failed. Refresh from the home screen.</div>';
+  } else {
+    const da = densityAlt(s.elev, m.altim, m.temp);
+    const kv = (k, v, cls) => '<div class="kv"><span class="k">' + k + '</span><span class="v' +
+      (cls ? " " + cls : "") + '">' + v + "</span></div>";
+    html += '<div class="bigid">' + esc(s.id) + catBadge(m.cat) + "</div>";
+    html += kv("Wind", esc(windStr(m)) + (m.windVar ? " var " + esc(m.windVar) : ""));
+    html += kv("Visibility", esc(m.visStr || "—"));
+    html += kv("Ceiling", esc(ceilingStr(m)));
+    if (m.clouds.length)
+      html += kv("Clouds", m.clouds.map(c => c.cover + " " + c.base.toLocaleString()).join(" · "));
+    if (m.wx.length) html += kv("Weather", esc(m.wx.join(", ")));
+    html += kv("Temp / dewpoint", m.temp === null ? "—" : m.temp + "°C / " + m.dew + "°C" +
+      " (" + Math.round(m.temp * 9 / 5 + 32) + "°F)");
+    html += kv("Altimeter", m.altim === null ? "—" : m.altim.toFixed(2) + " inHg");
+    html += kv("Field elevation", s.elev.toLocaleString() + " ft");
+    if (da) {
+      html += kv("Pressure altitude", da.pa.toLocaleString() + " ft");
+      html += kv("Density altitude", da.da.toLocaleString() + " ft",
+        da.da > s.elev + 2000 ? "amber" : "");
+      if (da.da > s.elev + 2000)
+        html += '<div class="warnline">DA is ' + (da.da - s.elev).toLocaleString() +
+          " ft above field elevation — expect a real climb hit in the Alpha.</div>";
+    }
+    html += kv("Sunrise / sunset", fmtClock(sun.sunrise) + " / " + fmtClock(sun.sunset));
+    html += '<div class="ageline">METAR <span class="' + ageClass(m.obsTime) + '">' + fmtAge(m.obsTime) +
+      "</span> (" + fmtClock(m.obsTime) + " local)</div>";
+    html += '<div class="raw" style="margin-top:10px">' + esc(m.raw) + "</div>";
+  }
+  html += "</div>" + backRow();
+  return html;
+}
+function tafPeriodLabel(g) {
+  const f = ts => ts ? fmtClock(ts.getTime ? ts.getTime() : ts) : "?";
+  const day = ts => ts ? new Date(ts).toLocaleDateString([], { weekday: "short" }) + " " : "";
+  if (g.kind === "BASE") return "From " + day(g.from) + f(g.from);
+  if (g.kind === "FM") return "From " + day(g.from) + f(g.from);
+  return g.kind + " " + f(g.from) + "–" + f(g.to);
+}
+function screenTafs() {
+  const near = nearestStations(6);
+  const withTaf = near.filter(s => state.tafs[s.id]).slice(0, 2);
+  let html = '<div class="posline"><span class="lab">TAFs — nearest forecast fields</span>' +
+    posSummary() + "</div>";
+  if (!withTaf.length) {
+    html += '<div class="card"><div class="wxline">' +
+      (state.fetching ? "Fetching TAFs…" : "No TAF found for the 6 nearest stations.") + "</div>" +
+      '<div class="sub">Many small fields have no TAF. The nearest TAF fields update as you fly; ' +
+      "refresh after moving or check ForeFlight.</div></div>";
+  }
+  withTaf.forEach(s => {
+    const t = state.tafs[s.id];
+    html += '<div class="card"><h2>' + esc(s.id) + " · " + esc(s.city) + ", " + esc(s.st) +
+      " · " + distBrg(s) + "</h2>";
+    html += '<div class="ageline" style="margin-top:0">Issued ' + fmtClock(t.issueTime) +
+      " (" + fmtAge(t.issueTime) + ") · valid to " + fmtClock(t.validTo) + "</div>";
+    t.groups.forEach(g => {
+      const c = g.cond;
+      const parts = [];
+      if (c.windSpd !== null) parts.push("Wind " + windStr(c));
+      if (c.visStr) parts.push("vis " + c.visStr);
+      if (c.ceiling !== null) parts.push("ceiling " + c.ceiling.toLocaleString() + " ft");
+      else if (c.clouds.length) parts.push(c.clouds.map(x => x.cover + " " + x.base.toLocaleString()).join(" "));
+      else if (c.skyClear) parts.push("clear");
+      if (c.wx.length) parts.push(c.wx.join(", "));
+      html += '<div class="tafperiod"><span class="when">' + esc(tafPeriodLabel(g)) + "</span>" +
+        (g.cat ? catBadge(g.cat) : "") +
+        '<div class="what">' + esc(parts.length ? parts.join(" · ") : "Otherwise as previous period") +
+        "</div></div>";
+    });
+    html += '<div class="raw" style="margin-top:10px">' + esc(t.raw) + "</div></div>";
+  });
+  html += backRow();
+  return html;
+}
+function screenWinds() {
+  let html = '<div class="posline"><span class="lab">Winds aloft — at your position</span>' +
+    posSummary() + "</div>";
+  const w = state.winds;
+  if (!w || !w.levels.length) {
+    html += '<div class="card"><div class="wxline">' +
+      (state.fetching ? "Fetching winds…" : "No winds-aloft data yet.") + "</div>" +
+      '<div class="sub">Needs connectivity. Last good data is kept and labeled with its age.</div></div>' + backRow();
+    return html;
+  }
+  const hourLocal = fmtClock(Date.parse(w.hourUTC + "Z"));
+  html += '<div class="card"><h2>Model winds · valid ' + hourLocal + " local · fetched " +
+    fmtAge(w.fetchedAt) + "</h2>";
+  html += '<table class="winds"><tr><th>Altitude</th><th>Wind</th><th>Speed</th><th>Temp</th></tr>';
+  [3000, 6000, 9000, 12000].forEach(alt => {
+    const x = windAtAlt(w.levels, alt);
+    html += "<tr><td>" + alt.toLocaleString() + "<small> ft</small></td><td>" +
+      (x.spd <= 2 ? "L&V" : pad3(x.dir) + "°") + "</td><td>" + x.spd + "<small> kt</small></td><td>" +
+      (x.temp === null ? "—" : x.temp + "°C") + "</td></tr>";
+  });
+  html += "</table>";
+  const cruiseAlt = state.pos.altFt !== null && state.pos.altFt > 500
+    ? Math.round(state.pos.altFt) : 6000;
+  const atCruise = windAtAlt(w.levels, cruiseAlt);
+  html += '<div class="wxline">At ' + cruiseAlt.toLocaleString() + " ft" +
+    (state.pos.altFt !== null && state.pos.altFt > 500 ? " (your GPS altitude)" : " (default cruise)") +
+    ": " + (atCruise.spd <= 2 ? "light & variable" : pad3(atCruise.dir) + "° at " + atCruise.spd + " kt") +
+    (atCruise.temp !== null ? ", " + atCruise.temp + "°C" : "") + "</div>";
+  if (state.pos.track !== null && state.pos.gsKt !== null && state.pos.gsKt > 5) {
+    const comp = windComponents(atCruise, state.pos.track);
+    html += '<div class="wxline">On track ' + pad3(state.pos.track) + "°: " +
+      (comp.head >= 0 ? comp.head + " kt headwind" : (-comp.head) + " kt tailwind") +
+      " · " + Math.abs(comp.cross) + " kt crosswind from the " +
+      (comp.cross >= 0 ? "right" : "left") + "</div>";
+  } else {
+    html += '<div class="sub" style="margin-top:8px">Headwind component appears once GPS shows a track in flight.</div>';
+  }
+  html += '<div class="sub" style="margin-top:10px">Interpolated from model pressure levels ' +
+    "(925/850/700/600 hPa) at your GPS position — the old FD product was discontinued. " +
+    "Re-fetched as you move and every 10 min.</div></div>" + backRow();
+  return html;
+}
+function screenDensity() {
+  const near = nearestStations(5);
+  let html = '<div class="posline"><span class="lab">Density altitude — nearest 5</span>' +
+    posSummary() + "</div>";
+  near.forEach(s => {
+    const m = state.metars[s.id];
+    const da = m ? densityAlt(s.elev, m.altim, m.temp) : null;
+    const hot = da && da.da > s.elev + 2000;
+    html += '<button class="row" data-act="station" data-arg="' + esc(s.id) + '">' +
+      '<span class="grow"><span class="t1">' + esc(s.id) + ' <span class="dist">' + distBrg(s) + "</span></span>" +
+      '<span class="t2" style="display:block">' + esc(s.city) + " · elev " + s.elev.toLocaleString() + " ft" +
+      (m ? " · " + m.temp + "°C · altim " + (m.altim === null ? "—" : m.altim.toFixed(2)) +
+           ' · <span class="' + ageClass(m.obsTime) + '">' + fmtAge(m.obsTime) + "</span>" : " · no report") +
+      "</span></span>" +
+      '<span class="t1" style="' + (hot ? "color:#ffb340" : "") + '">' +
+      (da ? da.da.toLocaleString() + " ft" : "—") + "</span></button>";
+    if (hot)
+      html += '<div class="warnline">' + esc(s.id) + " DA is " + (da.da - s.elev).toLocaleString() +
+        " ft above field elevation — 80 hp climb will suffer. Lighten up / wait for cooler air.</div>";
+  });
+  html += '<div class="card"><div class="sub">DA = pressure altitude + 120 ft per °C above ISA. ' +
+    "Amber flag at field elevation + 2,000 ft. N204ZM at gross on a hot high field is the " +
+    "classic LSA trap — check the POH takeoff/climb charts before committing.</div></div>" + backRow();
+  return html;
+}
+function screenTwilight() {
+  const now = new Date();
+  const sun = sunTimes(now, state.pos.lat, state.pos.lon);
+  const kv = (k, v) => '<div class="kv"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>";
+  let remain = "";
+  if (sun.sunset) {
+    const mins = Math.round((sun.sunset - now) / 60000);
+    remain = mins > 0
+      ? Math.floor(mins / 60) + " h " + (mins % 60) + " min of daylight left"
+      : "Sun is down (" + Math.abs(mins) + " min ago)";
+  }
+  return '<div class="posline"><span class="lab">Twilight — your position today</span>' +
+    posSummary() + "</div>" +
+    '<div class="card"><h2>' + now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) + "</h2>" +
+    kv("Civil twilight begins", fmtClock(sun.civilBegin)) +
+    kv("Sunrise", fmtClock(sun.sunrise)) +
+    kv("Sunset", fmtClock(sun.sunset)) +
+    kv("Civil twilight ends", fmtClock(sun.civilEnd)) +
+    '<div class="wxline">' + remain + "</div>" +
+    '<div class="sub" style="margin-top:8px">Night VFR minimums apply after <b>' +
+    fmtClock(sun.civilEnd) + "</b> (end of civil twilight). Position lights sunset–sunrise. " +
+    "Times move with your GPS position.</div></div>" + backRow();
+}
+function screenAbout() {
+  return '<div class="posline"><span class="lab">About</span><b>Weather Mini</b> for N204ZM</div>' +
+    '<div class="card"><div class="sub">' +
+    "<b>GPS tracking:</b> yes — position updates live as you fly. Nearest stations, distances, " +
+    "and bearings recompute continuously, and weather re-fetches when the nearest-station set " +
+    "changes (fly to Utah and it shows Utah fields and how far they are), plus every 10 minutes " +
+    "and on manual Refresh.<br><br>" +
+    "<b>Data age:</b> every report shows its age. If a fetch fails, the last good data stays on " +
+    "screen under a red STALE banner with the last update time — stale data is never dressed up " +
+    "as current. A METAR older than ~75 min is flagged amber, over 2 h red.<br><br>" +
+    "<b>Sources:</b> METARs are NOAA reports via the VATSIM relay (aviationweather.gov blocks " +
+    "browser reads; api.weather.gov is the fallback). TAFs from api.weather.gov. Winds aloft are " +
+    "model pressure-level winds (Open-Meteo) interpolated to altitude — NOAA discontinued the FD " +
+    "product. Density altitude and twilight are computed on-device. Station list: 305 reporting " +
+    "fields in CA/NV/UT/OR/AZ/ID/MT/WA, embedded Dec 18, 2026.<br><br>" +
+    "<b>Disclaimer:</b> glance aid only. Brief with ForeFlight / 1800wxbrief before flight and " +
+    "use official sources for go/no-go decisions." +
+    "</div></div>" + backRow();
+}
+function curScreen() { return state.stack[state.stack.length - 1]; }
+function render(scroll) {
+  const scr = curScreen();
+  let html;
+  if (scr.name === "home") html = screenHome();
+  else if (scr.name === "stations") html = screenStations();
+  else if (scr.name === "station") html = screenStation(scr.arg);
+  else if (scr.name === "tafs") html = screenTafs();
+  else if (scr.name === "winds") html = screenWinds();
+  else if (scr.name === "density") html = screenDensity();
+  else if (scr.name === "twilight") html = screenTwilight();
+  else html = screenAbout();
+  $app.innerHTML = html;
+  updateBanners();
+  const f = focusables();
+  if (f.length) focusIdx(Math.min(scr.focus || 0, f.length - 1), scroll);
+}
+function updateBanners() {
+  if (state.mode === "live") {
+    const staleFix = state.pos.ts && Date.now() - state.pos.ts > 30000;
+    $pill.textContent = staleFix ? "GPS STALE" : "GPS LIVE";
+    $pill.className = staleFix ? "demo" : "";
+    $demoBanner.className = "banner";
+  } else if (state.mode === "wait") {
+    $pill.textContent = "GPS…"; $pill.className = "wait";
+    $demoBanner.className = "banner";
+  } else {
+    $pill.textContent = "DEMO"; $pill.className = "demo";
+    $demoBanner.textContent = state.mode === "demo-manual"
+      ? "DEMO — Salinas, CA (manual). Toggle Demo off for live GPS."
+      : "DEMO — no GPS fix. Showing Salinas, CA (KSNS).";
+    $demoBanner.className = "banner on";
+  }
+  if (state.fetchFailed && state.lastFetchOk) {
+    $staleBanner.textContent = "STALE — last update " + fmtClock(state.lastFetchOk) +
+      " (" + fmtAge(state.lastFetchOk) + "). Check connectivity, then Refresh.";
+    $staleBanner.className = "banner on";
+  } else if (state.fetchFailed && !state.lastFetchOk) {
+    $staleBanner.textContent = "NO WEATHER DATA — fetch failed. Check connectivity, then Refresh.";
+    $staleBanner.className = "banner on";
+  } else {
+    $staleBanner.className = "banner";
+  }
+}
+</script>
+<script>
+"use strict";
+/* ================= navigation (D-pad) ================= */
+function focusables() { return Array.from($app.querySelectorAll("button")); }
+function focusIdx(i, scroll) {
+  const f = focusables();
+  if (!f.length) return;
+  i = Math.max(0, Math.min(i, f.length - 1));
+  curScreen().focus = i;
+  f[i].focus({ preventScroll: true });
+  if (scroll) f[i].scrollIntoView({ block: "center", behavior: "auto" });
+}
+function nav(name, arg) {
+  state.stack.push({ name, arg, focus: 0 });
+  render(true);
+  window.scrollTo(0, 0);
+  focusIdx(0, true);
+}
+function back() {
+  if (state.stack.length > 1) {
+    state.stack.pop();
+    render(true);
+  }
+}
+document.addEventListener("keydown", e => {
+  const f = focusables();
+  const idx = f.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); focusIdx(idx < 0 ? 0 : idx + 1, true); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); focusIdx(idx < 0 ? 0 : idx - 1, true); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); focusIdx(idx < 0 ? 0 : idx + 4, true); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); focusIdx(idx < 0 ? 0 : idx - 4, true); }
+  else if (e.key === "Enter") { if (idx >= 0) { e.preventDefault(); f[idx].click(); } }
+  else if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); back(); }
+});
+$app.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, arg = el.dataset.arg;
+  const f = focusables(); const i = f.indexOf(el);
+  if (i >= 0) curScreen().focus = i;
+  if (act === "back") back();
+  else if (act === "station") nav("station", arg);
+  else if (act === "stations") nav("stations");
+  else if (act === "tafs") nav("tafs");
+  else if (act === "winds") nav("winds");
+  else if (act === "density") nav("density");
+  else if (act === "twilight") nav("twilight");
+  else if (act === "about") nav("about");
+  else if (act === "refresh") refreshWeather(true);
+  else if (act === "demo") toggleDemo();
+});
+function toggleDemo() {
+  if (state.mode === "demo-manual") {
+    if (state.liveFix) {
+      state.mode = "live";
+      state.pos = { ...state.liveFix };
+    } else {
+      state.mode = "wait";
+      startGpsWait();
+    }
+  } else {
+    state.mode = "demo-manual";
+    state.pos = { lat: DEMO_POS.lat, lon: DEMO_POS.lon, altFt: null, gsKt: null, track: null, ts: 0 };
+  }
+  render(false);
+  refreshWeather(false);
+}
+
+/* ================= GPS ================= */
+let gpsWaitTimer = null;
+function startGpsWait() {
+  clearTimeout(gpsWaitTimer);
+  gpsWaitTimer = setTimeout(() => {
+    if (state.mode === "wait") {
+      state.mode = "demo-auto";
+      render(false);
+    }
+  }, 8000);
+}
+function onFix(p) {
+  const c = p.coords;
+  const fix = {
+    lat: c.latitude, lon: c.longitude,
+    altFt: (c.altitude === null || c.altitude === undefined) ? null : c.altitude * 3.28084,
+    gsKt: (c.speed === null || c.speed === undefined) ? null : c.speed * 1.94384,
+    track: (c.heading === null || c.heading === undefined || isNaN(c.heading)) ? null : c.heading,
+    ts: p.timestamp || Date.now()
+  };
+  state.liveFix = fix;
+  if (state.mode === "demo-manual") return;
+  const wasWait = state.mode !== "live";
+  state.mode = "live";
+  state.pos = fix;
+  if (wasWait) refreshWeather(false);
+  else maybeRefetchForPosition();
+  render(false);
+}
+function onGpsError() {
+  if (state.mode === "wait") {
+    clearTimeout(gpsWaitTimer);
+    state.mode = "demo-auto";
+    render(false);
+  }
+}
+
+/* ================= init ================= */
+loadCache();
+render(false);
+refreshWeather(false);
+if (navigator.geolocation) {
+  startGpsWait();
+  navigator.geolocation.watchPosition(onFix, onGpsError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+} else {
+  state.mode = "demo-auto";
+  render(false);
+}
+setInterval(() => refreshWeather(false), 10 * 60 * 1000);   /* auto-refresh 10 min */
+setInterval(() => render(false), 30000);                    /* ages + GPS stale pill */
+</script>
+</body>
+</html>
