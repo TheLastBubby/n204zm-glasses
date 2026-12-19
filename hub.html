@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N204ZM · App Hub</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #05070c; color: #f2f5fa;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+    padding: 22px 20px 16px;
+    overflow: hidden;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: .4px; }
+  h1 .tail { color: #6cb2ff; }
+  #clock { font-size: 20px; color: #9fb3c8; font-variant-numeric: tabular-nums; }
+  #date { font-size: 14px; color: #9fb3c8; margin-bottom: 14px; }
+  .group { font-size: 13px; letter-spacing: 2.5px; color: #7d90a8; margin: 12px 2px 8px; font-weight: 600; }
+  .item {
+    display: block; width: 100%; text-align: left;
+    background: #101623; color: #f2f5fa;
+    border: 2px solid #22304a; border-radius: 14px;
+    padding: 13px 16px; margin-bottom: 9px;
+    cursor: pointer; outline: none;
+  }
+  .item .name { font-size: 21px; font-weight: 650; line-height: 1.15; }
+  .item .desc { font-size: 14px; color: #9fb3c8; margin-top: 2px; line-height: 1.25; }
+  .item.focused { border-color: #6cb2ff; background: #16233c; box-shadow: 0 0 0 2px #6cb2ff inset; }
+  .item:active { background: #1c2c4d; }
+  footer { margin-top: auto; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span class="tail">N204ZM</span> · App Hub</h1>
+    <div id="clock">--:--</div>
+  </header>
+  <div id="date"></div>
+
+  <div class="group">FLYING</div>
+  <button class="item" data-href="airspace.html">
+    <div class="name">Airspace &amp; Emergency</div>
+    <div class="desc">Live airspace, VFR minimums, nearest airports, POH checklists</div>
+  </button>
+  <button class="item" data-href="weather.html">
+    <div class="name">Weather Mini</div>
+    <div class="desc">Nearest METAR / TAF, winds aloft, density altitude</div>
+  </button>
+  <button class="item" data-href="flight-companion.html">
+    <div class="name">Flight Companion</div>
+    <div class="desc">Preflight checklist, Hobbs timer, maintenance card</div>
+  </button>
+  <button class="item" data-href="g5.html">
+    <div class="name">G5 Flight Display</div>
+    <div class="desc">GPS altitude, groundspeed, heading, attitude</div>
+  </button>
+
+  <div class="group">WORK</div>
+  <button class="item" data-href="lease-programs.html">
+    <div class="name">Mercedes Lease Programs</div>
+    <div class="desc">December 2026 MBFS programs, residuals, lease calculator</div>
+  </button>
+  <button class="item" data-href="mercedes.html">
+    <div class="name">Mercedes Spec Finder</div>
+    <div class="desc">66 models — engine, horsepower, torque, compare</div>
+  </button>
+
+  <footer>Up / Down to choose · Enter to open · Back returns here</footer>
+
+<script>
+  var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
+  var idx = 0;
+  function paint() {
+    items.forEach(function (el, i) { el.classList.toggle('focused', i === idx); });
+  }
+  function move(d) {
+    idx = (idx + d + items.length) % items.length;
+    paint();
+  }
+  function open() {
+    var href = items[idx].getAttribute('data-href');
+    if (href) window.location.href = href;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { move(1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { move(-1); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { open(); e.preventDefault(); }
+  });
+  items.forEach(function (el, i) {
+    el.addEventListener('click', function () { idx = i; paint(); open(); });
+    el.addEventListener('focus', function () { idx = i; paint(); });
+  });
+  paint();
+
+  function tick() {
+    var now = new Date();
+    var h = now.getHours(), m = now.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    document.getElementById('clock').textContent = h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+    document.getElementById('date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  tick(); setInterval(tick, 15000);
+</script>
+</body>
+</html>
