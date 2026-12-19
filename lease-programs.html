@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="mrbd-web-app-capable" content="yes">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Mercedes Lease Programs — December 2026</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+:root{
+  --bg:#000; --panel:#111214; --panel2:#1a1c1f; --line:#3a3d42; --line2:#565b63;
+  --ink:#fff; --dim:#c9ccd1; --faint:#9aa0a8; --accent:#35c4e8; --accent-ink:#00141a;
+  --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --gold:#e8c877;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  font-size:19px;line-height:1.35;-webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  min-height:48px;padding:10px 16px;font-weight:600}
+button:active{transform:translateY(1px)}
+:focus{outline:none}
+:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.wrap{max-width:1060px;margin:0 auto;padding:14px 16px 8px}
+.validity{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;
+  border-bottom:2px solid var(--ink);padding:2px 0 10px}
+.validity .big{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.validity .sub{color:var(--accent);font-weight:700;font-size:17px}
+.validity .dead{color:var(--dim);font-size:15px}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+nav.tabs button{flex:1 1 auto;font-size:18px;padding:12px 10px}
+nav.tabs button[aria-current="page"]{background:var(--ink);color:#000;border-color:var(--ink)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 0;font-size:19px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+h2{font-size:30px;margin:22px 0 10px;letter-spacing:-.01em}
+h3{font-size:22px;margin:20px 0 8px}
+.note{color:var(--dim);font-size:16px}
+.small{font-size:15px;color:var(--faint)}
+.anchors{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.anchor{text-align:left;padding:14px;background:var(--panel);border-top:4px solid var(--accent)}
+.anchor .p{font-size:38px;font-weight:800;line-height:1}
+.anchor .m{font-size:19px;font-weight:700;margin-top:6px}
+.anchor .t{color:var(--dim);font-size:15px}
+.searchrow{display:flex;gap:8px;margin:12px 0}
+.searchrow input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line2);
+  border-radius:12px;padding:12px 16px;font-size:22px;font-weight:700;text-transform:uppercase}
+.keyboard{display:none;grid-template-columns:repeat(10,1fr);gap:6px;margin:8px 0 14px}
+.keyboard.open{display:grid}
+.keyboard button{min-height:52px;padding:6px 0;font-size:20px;font-weight:700}
+.keyboard .wide{grid-column:span 3}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips button{border-radius:999px;padding:8px 18px;font-size:18px}
+.chips button[aria-pressed="true"]{background:var(--ink);color:#000}
+.list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.row{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 14px;background:var(--panel)}
+.row>span:first-child{flex:1;min-width:0}
+.row .code{font-size:24px;font-weight:800;min-width:0}
+.row .meta{display:block}
+.row .meta{color:var(--dim);font-size:15px}
+.row .right{margin-left:auto;text-align:right;flex:none}
+.row .mf{font-size:23px;font-weight:800;color:var(--accent)}
+.row .pay{font-size:17px;color:var(--dim);font-weight:700}
+.badge{display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:800;
+  font-size:13px;border-radius:6px;padding:2px 7px;vertical-align:middle;margin-left:8px}
+.badge.gold{background:var(--gold)}
+.star{flex:none;width:52px;padding:8px 0;font-size:24px;background:transparent;border-color:transparent;color:var(--faint)}
+.star.on{color:var(--gold)}
+.hero24{border:2px solid var(--accent);border-radius:var(--radius);padding:18px;margin:14px 0;background:#04141a}
+.hero24 .label{color:var(--accent);font-weight:800;font-size:17px;letter-spacing:.08em}
+.hero24 .mfbig{font-size:clamp(44px,11vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.hero24 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:12px}
+.stat .k{color:var(--dim);font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.stat .v{font-size:34px;font-weight:800;line-height:1.15}
+.stat .v.accent{color:var(--accent)} .stat .v.good{color:var(--good)}
+table{width:100%;border-collapse:collapse;font-size:20px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--dim);font-size:15px;text-transform:uppercase;letter-spacing:.05em}
+td.hl{color:var(--accent);font-weight:800;font-size:24px}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:20px}
+.kv .k{color:var(--dim)} .kv .v{font-weight:800;text-align:right}
+.kv .v.good{color:var(--good)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:14px 0}
+.cta{width:100%;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);
+  font-size:24px;font-weight:800;padding:16px;margin:14px 0}
+.backbtn{margin:6px 0}
+.field{margin:14px 0}
+.field label{display:block;font-weight:700;font-size:17px;color:var(--dim);margin-bottom:6px}
+.field input[type=number],.field input[type=text]{width:100%;background:#000;border:1px solid var(--line2);
+  border-radius:12px;padding:12px 14px;font-size:26px;font-weight:800}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:12px 14px}
+.toggle .box{flex:none;width:34px;height:34px;border:2px solid var(--line2);border-radius:9px;
+  display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--accent-ink)}
+.toggle[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent)}
+.toggle .amt{margin-left:auto;font-weight:800;font-size:22px}
+.incrow{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+.incrow .toggle{flex:1;margin:0}
+.incrow input{width:130px;flex:none;background:#000;border:1px solid var(--line2);border-radius:12px;
+  padding:10px;font-size:22px;font-weight:800;text-align:right}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:60px;font-size:28px;padding:8px 0}
+.stepper .val{flex:1;text-align:center;font-size:30px;font-weight:800}
+input[type=range]{width:100%;height:48px;accent-color:var(--accent)}
+.warnbox{border:2px solid var(--warn);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:700;margin:12px 0}
+.result{border:2px solid var(--ink);border-radius:var(--radius);padding:18px;margin:16px 0;background:var(--panel)}
+.result .monthly{font-size:clamp(52px,13vw,84px);font-weight:800;line-height:1}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.vs .col{border:1px solid var(--line2);border-radius:var(--radius);padding:16px;background:var(--panel)}
+.vs .col.win{border:2px solid var(--good)}
+.vs .term{color:var(--dim);font-weight:800;font-size:16px;letter-spacing:.06em}
+.vs .p{font-size:clamp(38px,9vw,56px);font-weight:800;line-height:1.1}
+.savings{font-size:24px;font-weight:800;color:var(--good);text-align:center;margin:8px 0}
+footer{border-top:1px solid var(--line);margin-top:28px;padding:14px 0 26px;color:var(--faint);font-size:15px}
+.guide p,.guide li{font-size:19px;color:var(--dim)}
+.guide b,.guide strong{color:var(--ink)}
+.guide ul{padding-left:22px}
+.boardrank{color:var(--faint);font-weight:800;width:38px;flex:none;text-align:center;font-size:22px}
+@media(max-width:420px){.boardrank{width:26px}.row{padding:12px 10px;gap:8px}.row .code{font-size:21px}.row .mf{font-size:20px}body{font-size:18px}}
+/* Meta Ray-Ban Display 600x600 */
+html[data-hatch-target="display_glasses"] body{font-size:21px}
+html[data-hatch-target="display_glasses"] .wrap{padding:10px 14px 8px}
+html[data-hatch-target="display_glasses"] button{min-height:56px}
+html[data-hatch-target="display_glasses"] :focus-visible{outline-width:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="validity">
+    <span class="big">December 2026 Lease Programs</span>
+    <span class="sub">Valid thru Jan 4, 2027</span>
+    <span class="dead">Apps by Jan 4 · contracts dated ≤ Jan 4 · MBFS receives by Jan 11</span>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <main id="app" tabindex="-1"></main>
+  <footer>December 2026 programs · valid thru Jan 4, 2027 · Verify in MBFS/NetStar before quoting.
+    <br>Source: MBUSA/MBFS Sales Program Guide v1.0 (Dec 1, 2026 – Jan 4, 2027). Dealer-confidential program data — for internal desk use.</footer>
+</div>
+<script>
+"use strict";
+/* Dataset: programs-compact.json "models" embedded verbatim (144 records).
+   Class labels in that file are shifted on many rows, so display class is
+   derived from the model code. Four MY26 models present in the guide PDF but
+   missing from the JSON (GLC350e4, GLC63W4e, GLE63W4s, SL680z4) plus the
+   GLE450E4 24-month special are added from the PDF in SUPPLEMENT below. */
+var MODELS = [{"my":27,"class":"CLA","model":"CLA220C","mfA1T2":"0.00073","mfT3T4":"0.00163","tier1Pmt":499,"tier1Term":36,"tier3Pmt":489,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[60,56,52,48,41,37,33]},{"my":27,"class":"CLA","model":"CLA250+E","mfA1T2":"0.00082","mfT3T4":"0.00172","tier1Pmt":569,"tier1Term":36,"tier3Pmt":549,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[55,53,50,46,40,37,33]},{"my":27,"class":"CLA","model":"CLA350E4","mfA1T2":"0.00093","mfT3T4":"0.00183","tier1Pmt":619,"tier1Term":36,"tier3Pmt":609,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[54,51,49,45,39,36,32]},{"my":27,"class":"C","model":"C300W","mfA1T2":"0.00188","mfT3T4":"0.00278","tier1Pmt":599,"tier1Term":36,"tier3Pmt":579,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":3500,"supportEnds":"TBD","residuals":[67,62,55,52,46,42,33]},{"my":27,"class":"C","model":"C300W4","mfA1T2":"0.00190","mfT3T4":"0.00280","tier1Pmt":629,"tier1Term":36,"tier3Pmt":619,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":3500,"supportEnds":"TBD","residuals":[66,61,54,51,46,41,32]},{"my":27,"class":"C","model":"E350W","mfA1T2":"0.00191","mfT3T4":"0.00281","tier1Pmt":809,"tier1Term":36,"tier3Pmt":789,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[58,55,53,49,40,37,30]},{"my":27,"class":"C","model":"E350W4","mfA1T2":"0.00193","mfT3T4":"0.00283","tier1Pmt":849,"tier1Term":36,"tier3Pmt":839,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[57,54,52,48,39,36,29]},{"my":27,"class":"C","model":"E450W4","mfA1T2":"0.00198","mfT3T4":"0.00288","tier1Pmt":949,"tier1Term":36,"tier3Pmt":939,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[59,55,51,48,38,36,31]},{"my":27,"class":"E","model":"E53EW4","mfA1T2":"0.00215","mfT3T4":"0.00305","tier1Pmt":1239,"tier1Term":36,"tier3Pmt":1229,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[62,56,51,46,37,34,24]},{"my":27,"class":"E","model":"E450S4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1079,"tier1Term":36,"tier3Pmt":1059,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[60,56,52,49,39,37,32]},{"my":27,"class":"E","model":"E53ES4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1329,"tier1Term":36,"tier3Pmt":1299,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[61,56,51,46,37,34,23]},{"my":27,"class":"E","model":"CLE300A4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":929,"tier1Term":36,"tier3Pmt":919,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[59,56,53,51,41,40,36]},{"my":27,"class":"E","model":"CLE450C4","mfA1T2":"0.00224","mfT3T4":"0.00314","tier1Pmt":949,"tier1Term":36,"tier3Pmt":919,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[55,53,52,50,40,37,31]},{"my":27,"class":"E","model":"CLE53C4","mfA1T2":"0.00226","mfT3T4":"0.00316","tier1Pmt":1049,"tier1Term":36,"tier3Pmt":1039,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[60,55,50,45,37,33,25]},{"my":27,"class":"CLE","model":"CLE300C4","mfA1T2":"0.00220","mfT3T4":"0.00310","tier1Pmt":779,"tier1Term":36,"tier3Pmt":769,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[58,55,53,50,42,39,31]},{"my":27,"class":"CLE","model":"CLE450A4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1089,"tier1Term":36,"tier3Pmt":1049,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[58,55,52,50,41,40,36]},{"my":27,"class":"CLE","model":"CLE53A4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1229,"tier1Term":36,"tier3Pmt":1199,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":2500,"supportEnds":"TBD","residuals":[61,56,50,45,37,34,25]},{"my":27,"class":"CLE","model":"S500V4","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"-$300","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[55,53,49,46,41,37,33]},{"my":27,"class":"CLE","model":"S580V4","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"-$300","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[56,50,46,45,40,38,35]},{"my":27,"class":"S","model":"S580EV4","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"-$300","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[60,56,52,47,39,38,36]},{"my":27,"class":"S","model":"S580Z4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","supportEnds":"TBD","residuals":[50,47,45,42,37,35,33]},{"my":27,"class":"S","model":"S680Z4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","supportEnds":"TBD","residuals":[44,42,40,38,34,32,31]},{"my":27,"class":"S","model":"EQS450V","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1629,"tier1Term":36,"tier3Pmt":1599,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[48,47,47,43,36,32,26]},{"my":27,"class":"EQS","model":"EQS500V4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1679,"tier1Term":36,"tier3Pmt":1649,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[48,48,47,42,35,31,25]},{"my":27,"class":"EQS","model":"EQS580V4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1959,"tier1Term":36,"tier3Pmt":1919,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[50,49,48,44,36,32,29]},{"my":27,"class":"EQS","model":"GT55C4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[49,46,42,38,34,30,26]},{"my":27,"class":"EQS","model":"AMGGT43","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[57,55,53,49,47,43,38]},{"my":27,"class":"GT","model":"AMGGT55","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[55,53,51,47,45,41,36]},{"my":27,"class":"GT","model":"AMGGT63","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[53,51,50,47,43,40,38]},{"my":27,"class":"GT","model":"AMGGT63E","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","supportEnds":"TBD","residuals":[51,50,46,43,36,33,28]},{"my":27,"class":"GT","model":"AMGGT63X","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":7000,"supportEnds":"TBD","residuals":[52,49,47,43,39,34,30]},{"my":27,"class":"GT","model":"SL43R","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1689,"tier1Term":36,"tier3Pmt":1659,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[59,55,52,50,45,42,37]},{"my":27,"class":"GT","model":"SL55R4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":2389,"tier1Term":36,"tier3Pmt":2359,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[54,51,46,43,36,33,31]},{"my":27,"class":"SL","model":"SL63R4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[50,48,46,43,39,36,34]},{"my":27,"class":"SL","model":"SL680Z4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","supportEnds":"TBD","residuals":[54,50,45,42,37,33,30]},{"my":27,"class":"CLA","model":"GLB250+E","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":739,"tier1Term":36,"tier3Pmt":729,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","supportEnds":"TBD","residuals":[56,52,48,45,41,37,33]},{"my":27,"class":"GLB","model":"GLB350E4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":789,"tier1Term":36,"tier3Pmt":779,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","supportEnds":"TBD","residuals":[54,50,47,43,39,36,31]},{"my":27,"class":"GLB","model":"GLC300W","mfA1T2":"0.00137","mfT3T4":"0.00227","tier1Pmt":569,"tier1Term":36,"tier3Pmt":559,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[61,58,56,48,42,40,30]},{"my":27,"class":"GLB","model":"GLC300W4","mfA1T2":"0.00142","mfT3T4":"0.00232","tier1Pmt":589,"tier1Term":36,"tier3Pmt":579,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[57,55,56,47,42,38,29]},{"my":27,"class":"GLB","model":"GLC350E4","mfA1T2":"0.00141","mfT3T4":"0.00231","tier1Pmt":709,"tier1Term":36,"tier3Pmt":699,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[61,58,54,49,42,37,28]},{"my":27,"class":"GLC","model":"GLC400E4","mfA1T2":"0.00138","mfT3T4":"0.00228","tier1Pmt":849,"tier1Term":36,"tier3Pmt":829,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[54,49,47,41,34,30,26]},{"my":27,"class":"GLC","model":"GLC53W4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":849,"tier1Term":36,"tier3Pmt":839,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[60,58,57,50,44,40,33]},{"my":27,"class":"GLC","model":"GLC300C4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":839,"tier1Term":36,"tier3Pmt":819,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[64,59,55,52,43,40,38]},{"my":27,"class":"GLC","model":"GLC53C4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":999,"tier1Term":36,"tier3Pmt":989,"tier3Term":36,"exCvpAdj":"-$100","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[57,55,53,50,41,39,35]},{"my":27,"class":"GLC","model":"GLE350W4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":819,"tier1Term":36,"tier3Pmt":809,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":4500,"supportEnds":"TBD","residuals":[68,62,57,53,48,43,38]},{"my":27,"class":"GLC","model":"GLE450W4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":919,"tier1Term":36,"tier3Pmt":899,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":4500,"supportEnds":"TBD","residuals":[63,58,55,51,46,42,33]},{"my":27,"class":"GLC","model":"GLE500E4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1009,"tier1Term":36,"tier3Pmt":989,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":4500,"supportEnds":"TBD","residuals":[63,57,55,52,45,42,37]},{"my":27,"class":"GLC","model":"GLE580W4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1169,"tier1Term":36,"tier3Pmt":1139,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":4500,"supportEnds":"TBD","residuals":[64,60,57,54,46,42,37]},{"my":27,"class":"GLE","model":"GLE53EW4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1229,"tier1Term":36,"tier3Pmt":1209,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[62,57,56,51,45,42,33]},{"my":27,"class":"GLE","model":"GLE63W4S","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[58,55,54,50,45,43,39]},{"my":27,"class":"GLE","model":"GLE450C4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1029,"tier1Term":36,"tier3Pmt":1009,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[68,62,56,52,45,40,33]},{"my":27,"class":"GLE","model":"GLE53EC4","mfA1T2":"0.00253","mfT3T4":"0.00343","tier1Pmt":1219,"tier1Term":36,"tier3Pmt":1189,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[64,60,57,52,47,44,36]},{"my":27,"class":"GLE","model":"GLE63C4S","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"-$150","lap":"3","csip":4500,"supportEnds":"TBD","residuals":[63,58,56,53,46,45,41]},{"my":27,"class":"GLE","model":"GLS450W4","mfA1T2":"0.00216","mfT3T4":"0.00306","tier1Pmt":1199,"tier1Term":36,"tier3Pmt":1179,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":5000,"supportEnds":"TBD","residuals":[60,56,55,47,40,34,25]},{"my":27,"class":"GLE","model":"GLS580W4","mfA1T2":"0.00233","mfT3T4":"0.00323","tier1Pmt":1589,"tier1Term":36,"tier3Pmt":1559,"tier3Term":36,"exCvpAdj":"N/A","lap":"3","mibLease":1000,"mibFinance":1000,"fleetLease":1500,"fleetFinance":1500,"csip":5000,"supportEnds":"TBD","residuals":[59,56,55,50,43,40,36]},{"my":27,"class":"GLS","model":"GLS63W4","mfA1T2":"0.00253","mfT3T4":"0.00343","exCvpAdj":"N/A","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[56,53,51,48,42,39,35]},{"my":27,"class":"GLS","model":"GLS680Z4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","csip":5000,"supportEnds":"TBD","residuals":[51,49,47,44,39,37,35]},{"my":27,"class":"EQE-","model":"EQE320X","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1069,"tier1Term":36,"tier3Pmt":1049,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[48,45,45,41,34,30,27]},{"my":27,"class":"SUV","model":"EQE320X4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1129,"tier1Term":36,"tier3Pmt":1109,"tier3Term":36,"exCvpAdj":"-$150","lap":"3","csip":8000,"supportEnds":"TBD","residuals":[49,47,45,41,34,30,27]},{"my":27,"class":"EQS-","model":"EQS400X4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1509,"tier1Term":36,"tier3Pmt":1479,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":10000,"supportEnds":"TBD","residuals":[50,48,44,39,31,27,23]},{"my":27,"class":"SUV","model":"EQS550X4","mfA1T2":"std.","mfT3T4":"std.","tier1Pmt":1869,"tier1Term":36,"tier3Pmt":1829,"tier3Term":36,"exCvpAdj":"-$300","lap":"3","csip":10000,"supportEnds":"TBD","residuals":[51,49,45,40,33,29,26]},{"my":27,"class":"SUV","model":"G550W4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"N/A","supportEnds":"TBD","residuals":[60,56,53,49,45,42,39]},{"my":27,"class":"G","model":"G63W4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"N/A","supportEnds":"TBD","residuals":[56,52,49,46,43,40,37]},{"my":27,"class":"G","model":"G580W4E","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3","supportEnds":"TBD","residuals":[54,50,49,45,39,35,32]},{"my":26,"class":"CLA","model":"CLA250C","mfA1T2":"0.00143","mfT3T4":"0.00233","tier1Pmt":479,"tier1Term":36,"tier3Pmt":469,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1000,"deap":2000,"fleetLease":1500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Feb 2027","residuals":[62,56,53,49,42,40,36]},{"my":26,"class":"CLA","model":"CLA250C4","mfA1T2":"0.00121","mfT3T4":"0.00211","tier1Pmt":499,"tier1Term":36,"tier3Pmt":489,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1000,"deap":2000,"fleetLease":1500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[62,55,52,48,41,40,32]},{"my":26,"class":"CLA","model":"CLA250+E","mfA1T2":"0.00220","mfT3T4":"0.00310","tier1Pmt":539,"tier1Term":36,"tier3Pmt":529,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":5500,"fleetLease":6000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Dec 2026","residuals":[55,53,50,46,40,37,33]},{"my":26,"class":"CLA","model":"CLA350E4","mfA1T2":"0.00220","mfT3T4":"0.00310","tier1Pmt":589,"tier1Term":36,"tier3Pmt":579,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":5500,"fleetLease":6000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Dec 2026","residuals":[54,51,49,45,39,36,32]},{"my":26,"class":"CLA","model":"CLA35C4","mfA1T2":"0.00062","mfT3T4":"0.00152","tier1Pmt":599,"tier1Term":36,"tier3Pmt":589,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1000,"deap":2000,"fleetLease":1500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[60,54,51,46,39,35,31]},{"my":26,"class":"CLA","model":"CLA45C4S","mfA1T2":"0.00064","mfT3T4":"0.00154","tier1Pmt":749,"tier1Term":36,"tier3Pmt":739,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1000,"deap":2000,"fleetLease":1500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[60,50,49,46,39,36,30]},{"my":26,"class":"CLA","model":"C300W","mfA1T2":"0.00185","mfT3T4":"0.00275","tier1Pmt":439,"tier1Term":24,"tier3Pmt":419,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"deap":4500,"fleetLease":4000,"fleetFinance":500,"fleetNon":500,"csip":2250,"supportEnds":"TBD","residuals":[67,60,55,50,44,40,34],"mf24A1T2":"0.00199","mf24T3T4":"0.00289","pmt24":439,"delta36":"-$50"},{"my":26,"class":"CLA","model":"C300W4","mfA1T2":"0.00181","mfT3T4":"0.00271","tier1Pmt":459,"tier1Term":24,"tier3Pmt":439,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"deap":4500,"fleetLease":4000,"fleetFinance":500,"fleetNon":500,"csip":2250,"supportEnds":"TBD","residuals":[66,59,55,49,44,39,33],"mf24A1T2":"0.00163","mf24T3T4":"0.00253","pmt24":459,"delta36":"-$50"},{"my":26,"class":"C","model":"C43W4","mfA1T2":"0.00213","mfT3T4":"0.00303","tier1Pmt":609,"tier1Term":24,"tier3Pmt":589,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"fleetLease":4000,"fleetFinance":500,"fleetNon":500,"csip":2250,"supportEnds":"TBD","residuals":[63,58,56,52,46,42,36],"mf24A1T2":"0.00102","mf24T3T4":"0.00192","pmt24":609,"delta36":"-$50"},{"my":26,"class":"C","model":"C63W4SE","mfA1T2":"0.00103","mfT3T4":"0.00193","tier1Pmt":859,"tier1Term":24,"tier3Pmt":829,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"fleetLease":4000,"fleetFinance":500,"fleetNon":500,"csip":2250,"supportEnds":"TBD","residuals":[61,55,52,49,44,43,39],"mf24A1T2":"0.00033","mf24T3T4":"0.00123","pmt24":859,"delta36":"-$50"},{"my":26,"class":"C","model":"E350W","mfA1T2":"0.00189","mfT3T4":"0.00279","tier1Pmt":699,"tier1Term":24,"tier3Pmt":689,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":3000,"fleetLease":2500,"fleetFinance":500,"fleetNon":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[60,55,53,47,40,37,31],"mf24A1T2":"0.00068","mf24T3T4":"0.00158","pmt24":699,"delta36":"-$30"},{"my":26,"class":"C","model":"E350W4","mfA1T2":"0.00161","mfT3T4":"0.00251","tier1Pmt":729,"tier1Term":24,"tier3Pmt":709,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":3000,"fleetLease":2500,"fleetFinance":500,"fleetNon":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[59,54,52,46,39,36,30],"mf24A1T2":"0.00031","mf24T3T4":"0.00121","pmt24":729,"delta36":"-$20"},{"my":26,"class":"C","model":"E450W4","mfA1T2":"0.00183","mfT3T4":"0.00273","tier1Pmt":839,"tier1Term":24,"tier3Pmt":819,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":3000,"fleetLease":2500,"fleetFinance":500,"fleetNon":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[61,55,51,46,39,37,32],"mf24A1T2":"0.00126","mf24T3T4":"0.00216","pmt24":839,"delta36":"-$20"},{"my":26,"class":"E","model":"E53EW4","mfA1T2":"0.00179","mfT3T4":"0.00269","tier1Pmt":1029,"tier1Term":24,"tier3Pmt":989,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[64,56,51,44,35,32,25],"mf24A1T2":"0.00174","mf24T3T4":"0.00264","pmt24":1029,"delta36":"-$70"},{"my":26,"class":"E","model":"E450S4","mfA1T2":"0.00214","mfT3T4":"0.00304","tier1Pmt":1019,"tier1Term":24,"tier3Pmt":979,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":3000,"fleetLease":2500,"fleetFinance":500,"fleetNon":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[60,54,50,47,40,38,33],"mf24A1T2":"0.00154","mf24T3T4":"0.00244","pmt24":1019,"delta36":"$0"},{"my":26,"class":"E","model":"E53ES4","mfA1T2":"0.00221","mfT3T4":"0.00311","tier1Pmt":1249,"tier1Term":24,"tier3Pmt":1189,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":2000,"deap":500,"csip":4000,"supportEnds":"Jan 2027","residuals":[61,54,49,44,35,32,24],"mf24A1T2":"0.00174","mf24T3T4":"0.00264","pmt24":1249,"delta36":"$0"},{"my":26,"class":"E","model":"EQE320V","mfA1T2":"0.00148","mfT3T4":"0.00238","tier1Pmt":859,"tier1Term":36,"tier3Pmt":849,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"supportEnds":"TBD","residuals":[43,42,42,42,36,31,26]},{"my":26,"class":"EQE","model":"EQE320V4","mfA1T2":"0.00232","mfT3T4":"0.00322","tier1Pmt":899,"tier1Term":36,"tier3Pmt":889,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"supportEnds":"TBD","residuals":[48,48,46,41,34,29,25]},{"my":26,"class":"EQE","model":"AMGEQEV4","mfA1T2":"0.00133","mfT3T4":"0.00223","tier1Pmt":1299,"tier1Term":36,"tier3Pmt":1279,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"supportEnds":"TBD","residuals":[48,46,42,37,29,26,22]},{"my":26,"class":"EQE","model":"CLE300A4","mfA1T2":"0.00206","mfT3T4":"0.00296","tier1Pmt":869,"tier1Term":36,"tier3Pmt":849,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":2500,"fleetLease":2000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[59,54,51,49,42,41,37]},{"my":26,"class":"EQE","model":"CLE450C4","mfA1T2":"0.00166","mfT3T4":"0.00256","tier1Pmt":859,"tier1Term":24,"tier3Pmt":849,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":2500,"fleetLease":2000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[55,51,50,48,41,38,32],"mf24A1T2":"0.00001","mf24T3T4":"0.00091","pmt24":859,"delta36":"$0"},{"my":26,"class":"EQE","model":"CLE53C4","mfA1T2":"0.00135","mfT3T4":"0.00225","tier1Pmt":959,"tier1Term":24,"tier3Pmt":919,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[60,53,48,43,35,31,26],"mf24A1T2":"0.00109","mf24T3T4":"0.00199","pmt24":959,"delta36":"$0"},{"my":26,"class":"CLE","model":"CLE300C4","mfA1T2":"0.00190","mfT3T4":"0.00280","tier1Pmt":729,"tier1Term":24,"tier3Pmt":709,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":2500,"fleetLease":2000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[58,53,51,48,40,37,32],"mf24A1T2":"0.00065","mf24T3T4":"0.00155","pmt24":729,"delta36":"$0"},{"my":26,"class":"CLE","model":"CLE450A4","mfA1T2":"0.00219","mfT3T4":"0.00309","tier1Pmt":1029,"tier1Term":36,"tier3Pmt":999,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":2500,"fleetLease":2000,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[58,53,50,48,42,41,37]},{"my":26,"class":"CLE","model":"CLE53A4","mfA1T2":"0.00199","mfT3T4":"0.00289","tier1Pmt":1129,"tier1Term":36,"tier3Pmt":1099,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":1500,"deap":500,"csip":2000,"supportEnds":"Jan 2027","residuals":[61,54,48,43,35,32,26]},{"my":26,"class":"CLE","model":"S500V4","mfA1T2":"0.00046","mfT3T4":"0.00136","tier1Pmt":1289,"tier1Term":36,"tier3Pmt":1269,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":5500,"mibNon":10000,"deap":6500,"fleetLease":6000,"fleetFinance":500,"fleetNon":10500,"csip":10000,"supportEnds":"Feb 2027","residuals":[50,48,46,42,35,31,28]},{"my":26,"class":"CLE","model":"S580EV4","mfA1T2":"0.00001","mfT3T4":"0.00091","tier1Pmt":1299,"tier1Term":36,"tier3Pmt":1279,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":5500,"mibNon":10000,"deap":6500,"fleetLease":6000,"fleetFinance":500,"fleetNon":10500,"csip":10000,"supportEnds":"TBD","residuals":[55,51,47,42,35,33,31]},{"my":26,"class":"CLE","model":"S580V4","mfA1T2":"0.00111","mfT3T4":"0.00201","tier1Pmt":1609,"tier1Term":36,"tier3Pmt":1569,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":5500,"mibNon":10000,"deap":6500,"fleetLease":6000,"fleetFinance":500,"fleetNon":10500,"csip":10000,"supportEnds":"Feb 2027","residuals":[52,46,44,41,38,34,31]},{"my":26,"class":"S","model":"S63EV4","mfA1T2":"0.00008","mfT3T4":"0.00098","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5500,"mibNon":10000,"csip":10000,"supportEnds":"TBD","residuals":[52,47,43,38,32,28,23]},{"my":26,"class":"S","model":"S580Z4","mfA1T2":"0.00175","mfT3T4":"0.00265","exCvpAdj":"N/A","lap":"3 or 6","mibLease":45000,"mibFinance":45000,"mibNon":45000,"supportEnds":"Mar 2027","residuals":[44,41,39,36,31,29,27]},{"my":26,"class":"S","model":"S680Z4","mfA1T2":"0.00125","mfT3T4":"0.00215","exCvpAdj":"N/A","lap":"3 or 6","mibLease":70000,"mibFinance":70000,"mibNon":70000,"supportEnds":"Mar 2027","residuals":[39,36,34,32,28,26,25]},{"my":26,"class":"S","model":"EQS450V","mfA1T2":"0.00082","mfT3T4":"0.00172","tier1Pmt":1219,"tier1Term":36,"tier3Pmt":1199,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":10000,"supportEnds":"TBD","residuals":[45,44,44,40,33,29,23]},{"my":26,"class":"EQS","model":"EQS450V4","mfA1T2":"0.00083","mfT3T4":"0.00173","tier1Pmt":1259,"tier1Term":36,"tier3Pmt":1239,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":10000,"supportEnds":"TBD","residuals":[45,45,44,39,32,28,22]},{"my":26,"class":"EQS","model":"EQS580V4","mfA1T2":"0.00081","mfT3T4":"0.00171","tier1Pmt":1499,"tier1Term":36,"tier3Pmt":1479,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":10000,"supportEnds":"TBD","residuals":[47,46,45,41,33,29,26]},{"my":26,"class":"EQS","model":"GT43C4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"TBD","residuals":[56,53,50,46,43,38,34]},{"my":26,"class":"EQS","model":"GT53C4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"TBD","residuals":[54,51,49,44,40,37,34]},{"my":26,"class":"EQS","model":"GT63C4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[52,50,48,42,38,35,33]},{"my":26,"class":"EQS","model":"GT63C4SE","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[49,47,45,39,35,32,28]},{"my":26,"class":"GT","model":"AMGGT43","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"TBD","residuals":[55,53,51,47,45,41,36]},{"my":26,"class":"GT","model":"AMGGT55","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"TBD","residuals":[53,51,49,45,43,39,34]},{"my":26,"class":"GT","model":"AMGGT63E","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[49,48,44,41,34,31,26]},{"my":26,"class":"GT","model":"AMGGT63","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[51,49,48,45,41,38,36]},{"my":26,"class":"GT","model":"AMGGT63X","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[50,47,45,41,37,32,28]},{"my":26,"class":"CLA","model":"SL43R","mfA1T2":"0.00091","mfT3T4":"0.00181","tier1Pmt":1279,"tier1Term":36,"tier3Pmt":1229,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"Jan 2027","residuals":[57,53,50,48,43,40,35]},{"my":26,"class":"CLA","model":"SL55R4","mfA1T2":"0.00023","mfT3T4":"0.00113","tier1Pmt":1769,"tier1Term":36,"tier3Pmt":1699,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":2500,"mibFinance":5000,"supportEnds":"Jan 2027","residuals":[52,49,44,41,34,31,29]},{"my":26,"class":"SL","model":"SL63R4","mfA1T2":"0.00030","mfT3T4":"0.00120","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"Jan 2027","residuals":[48,46,44,41,37,34,32]},{"my":26,"class":"SL","model":"SL63ER4","mfA1T2":"0.00008","mfT3T4":"0.00098","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":10000,"supportEnds":"TBD","residuals":[48,45,40,36,28,23,17]},{"my":26,"class":"SL","model":"GLA250W","mfA1T2":"0.00218","mfT3T4":"0.00308","tier1Pmt":349,"tier1Term":24,"tier3Pmt":329,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"mibFinance":2000,"deap":4000,"fleetLease":3500,"fleetFinance":2500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[61,57,55,49,42,39,33],"mf24A1T2":"0.00010","mf24T3T4":"0.00100","pmt24":349,"delta36":"-$80"},{"my":26,"class":"GLA","model":"GLA250W4","mfA1T2":"0.00208","mfT3T4":"0.00298","tier1Pmt":369,"tier1Term":24,"tier3Pmt":339,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"mibFinance":2000,"deap":4000,"fleetLease":3500,"fleetFinance":2500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[62,57,55,49,42,39,31],"mf24A1T2":"0.00010","mf24T3T4":"0.00100","pmt24":369,"delta36":"-$80"},{"my":26,"class":"GLA","model":"GLA35W4","mfA1T2":"0.00125","mfT3T4":"0.00215","tier1Pmt":499,"tier1Term":24,"tier3Pmt":469,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"mibFinance":2000,"deap":4000,"fleetLease":3500,"fleetFinance":2500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[63,55,55,49,43,38,32],"mf24A1T2":"0.00010","mf24T3T4":"0.00100","pmt24":499,"delta36":"-$60"},{"my":26,"class":"GLA","model":"GLB250W","mfA1T2":"0.00162","mfT3T4":"0.00252","tier1Pmt":329,"tier1Term":24,"tier3Pmt":319,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"fleetLease":3500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[63,58,55,50,44,39,33],"mf24A1T2":"0.00010","mf24T3T4":"0.00100","pmt24":329,"delta36":"-$90"},{"my":26,"class":"GLB","model":"GLB250W4","mfA1T2":"0.00161","mfT3T4":"0.00251","tier1Pmt":349,"tier1Term":24,"tier3Pmt":329,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"fleetLease":3500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[64,58,55,51,44,39,33],"mf24A1T2":"0.00037","mf24T3T4":"0.00127","pmt24":349,"delta36":"-$90"},{"my":26,"class":"GLB","model":"GLB35W4","mfA1T2":"0.00088","mfT3T4":"0.00178","tier1Pmt":499,"tier1Term":24,"tier3Pmt":479,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3000,"fleetLease":3500,"fleetFinance":500,"fleetNon":500,"csip":2000,"supportEnds":"TBD","residuals":[63,56,54,49,43,39,34],"mf24A1T2":"0.00010","mf24T3T4":"0.00100","pmt24":499,"delta36":"-$60"},{"my":26,"class":"GLB","model":"GLC300W","mfA1T2":"0.00190","mfT3T4":"0.00280","tier1Pmt":449,"tier1Term":24,"tier3Pmt":449,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"mibFinance":2000,"deap":4500,"fleetLease":4000,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"Feb 2027","residuals":[62,56,52,46,40,38,31],"mf24A1T2":"0.00119","mf24T3T4":"0.00209","pmt24":449,"delta36":"-$60"},{"my":26,"class":"GLB","model":"GLC300W4","mfA1T2":"0.00177","mfT3T4":"0.00267","tier1Pmt":469,"tier1Term":24,"tier3Pmt":469,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"mibFinance":2000,"deap":4500,"fleetLease":4000,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"Feb 2027","residuals":[59,54,52,46,40,37,30],"mf24A1T2":"0.00041","mf24T3T4":"0.00131","pmt24":469,"delta36":"-$60"},{"my":26,"class":"GLC","model":"GLC43W4","mfA1T2":"0.00215","mfT3T4":"0.00305","tier1Pmt":669,"tier1Term":24,"tier3Pmt":669,"tier3Term":24,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":3500,"mibFinance":2000,"deap":4500,"fleetLease":4000,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"TBD","residuals":[61,57,55,48,42,39,34],"mf24A1T2":"0.00099","mf24T3T4":"0.00189","pmt24":669,"delta36":"-$30"},{"my":26,"class":"GLC","model":"GLC63C4E","mfA1T2":"0.00216","mfT3T4":"0.00306","tier1Pmt":1169,"tier1Term":36,"tier3Pmt":1149,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":2000,"mibFinance":2000,"fleetLease":2500,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"Feb 2027","residuals":[63,56,51,46,38,35,28]},{"my":26,"class":"GLC","model":"GLC300C4","mfA1T2":"0.00234","mfT3T4":"0.00324","tier1Pmt":719,"tier1Term":36,"tier3Pmt":709,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":2000,"mibFinance":2000,"fleetLease":2500,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"Feb 2027","residuals":[64,57,53,50,44,43,39]},{"my":26,"class":"GLC","model":"GLC43C4","mfA1T2":"0.00261","mfT3T4":"0.00351","tier1Pmt":959,"tier1Term":36,"tier3Pmt":939,"tier3Term":36,"exCvpAdj":"-$100","lap":"3 or 6","mibLease":2000,"mibFinance":2000,"fleetLease":2500,"fleetFinance":2500,"fleetNon":500,"csip":4000,"supportEnds":"Feb 2027","residuals":[59,54,51,48,42,42,36]},{"my":26,"class":"GLC","model":"GLE350W","mfA1T2":"0.00252","mfT3T4":"0.00342","tier1Pmt":619,"tier1Term":24,"tier3Pmt":579,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5000,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[65,59,55,51,43,39,33],"mf24A1T2":"0.00181","mf24T3T4":"0.00271","pmt24":619,"delta36":"-$70"},{"my":26,"class":"GLC","model":"GLE350W4","mfA1T2":"0.00237","mfT3T4":"0.00327","tier1Pmt":619,"tier1Term":24,"tier3Pmt":579,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5500,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[65,60,56,52,45,40,34],"mf24A1T2":"0.00166","mf24T3T4":"0.00256","pmt24":619,"delta36":"-$70"},{"my":26,"class":"GLC","model":"GLE450W4","mfA1T2":"0.00175","mfT3T4":"0.00265","tier1Pmt":719,"tier1Term":24,"tier3Pmt":679,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5500,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[61,56,54,49,43,40,34],"mf24A1T2":"0.00059","mf24T3T4":"0.00149","pmt24":719,"delta36":"-$40"},{"my":26,"class":"GLC","model":"GLE450E4","mfA1T2":"0.00176","mfT3T4":"0.00266","tier1Pmt":739,"tier1Term":24,"tier3Pmt":709,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5000,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[61,55,52,49,43,40,35]},{"my":26,"class":"GLC","model":"GLE580W4","mfA1T2":"0.00172","mfT3T4":"0.00262","tier1Pmt":949,"tier1Term":24,"tier3Pmt":889,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5000,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[62,57,54,51,45,43,37],"mf24A1T2":"0.00068","mf24T3T4":"0.00158","pmt24":949,"delta36":"-$20"},{"my":26,"class":"GLE","model":"GLE53W4","mfA1T2":"0.00185","mfT3T4":"0.00275","tier1Pmt":1009,"tier1Term":24,"tier3Pmt":959,"tier3Term":24,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":3000,"mibNon":1000,"deap":5000,"fleetLease":4500,"fleetFinance":3500,"fleetNon":1500,"csip":6000,"supportEnds":"Mar 2027","residuals":[62,56,53,50,44,42,37],"mf24A1T2":"0.00113","mf24T3T4":"0.00203","pmt24":1009,"delta36":"$0"},{"my":26,"class":"GLE","model":"GLE450C4","mfA1T2":"0.00247","mfT3T4":"0.00337","tier1Pmt":899,"tier1Term":36,"tier3Pmt":869,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":2000,"fleetLease":4500,"fleetFinance":2500,"fleetNon":500,"csip":6000,"supportEnds":"Mar 2027","residuals":[67,60,54,50,42,38,31]},{"my":26,"class":"GLE","model":"GLE53C4","mfA1T2":"0.00278","mfT3T4":"0.00368","tier1Pmt":1129,"tier1Term":36,"tier3Pmt":1089,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":4000,"mibFinance":2000,"fleetLease":4500,"fleetFinance":2500,"fleetNon":500,"csip":6000,"supportEnds":"Mar 2027","residuals":[62,57,54,50,44,42,37]},{"my":26,"class":"GLE","model":"GLE63C4S","mfA1T2":"0.00291","mfT3T4":"0.00381","exCvpAdj":"N/A","lap":"3 or 6","mibLease":4000,"mibFinance":2000,"csip":6000,"supportEnds":"Mar 2027","residuals":[60,55,53,50,43,42,38]},{"my":26,"class":"EQE-","model":"EQE320X","mfA1T2":"0.00169","mfT3T4":"0.00259","tier1Pmt":859,"tier1Term":36,"tier3Pmt":849,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":8000,"supportEnds":"Jan 2027","residuals":[46,43,43,39,32,28,25]},{"my":26,"class":"EQE-","model":"EQE320X4","mfA1T2":"0.00173","mfT3T4":"0.00263","tier1Pmt":899,"tier1Term":36,"tier3Pmt":889,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":8000,"supportEnds":"Jan 2027","residuals":[47,45,43,39,32,28,25]},{"my":26,"class":"SUV","model":"AMGEQEX4","mfA1T2":"0.00182","mfT3T4":"0.00272","tier1Pmt":1299,"tier1Term":36,"tier3Pmt":1279,"tier3Term":36,"exCvpAdj":"-$150","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"csip":8000,"supportEnds":"TBD","residuals":[49,48,45,41,32,28,25]},{"my":26,"class":"SUV","model":"GLS450W4","mfA1T2":"0.00154","mfT3T4":"0.00244","tier1Pmt":969,"tier1Term":24,"tier3Pmt":939,"tier3Term":24,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":4500,"mibFinance":2500,"mibNon":2500,"deap":5500,"fleetLease":5000,"fleetFinance":3000,"fleetNon":3000,"csip":6000,"supportEnds":"Mar 2027","residuals":[58,52,50,43,38,32,28],"mf24A1T2":"0.00050","mf24T3T4":"0.00140","pmt24":969,"delta36":"-$30"},{"my":26,"class":"GLS","model":"GLS580W4","mfA1T2":"0.00062","mfT3T4":"0.00152","tier1Pmt":1169,"tier1Term":36,"tier3Pmt":1139,"tier3Term":36,"exCvpAdj":"N/A","lap":"3 or 6","mibLease":4500,"mibFinance":2500,"mibNon":2500,"deap":5500,"fleetLease":5000,"fleetFinance":3000,"fleetNon":3000,"csip":6000,"supportEnds":"Mar 2027","residuals":[56,53,50,47,40,37,33]},{"my":26,"class":"GLS","model":"GLS63W4","mfA1T2":"0.00068","mfT3T4":"0.00158","exCvpAdj":"N/A","lap":"3 or 6","mibLease":4500,"mibFinance":2500,"mibNon":2500,"csip":6000,"supportEnds":"Mar 2027","residuals":[53,50,48,45,39,36,32]},{"my":26,"class":"GLS","model":"GLS600Z4","mfA1T2":"0.00191","mfT3T4":"0.00281","exCvpAdj":"N/A","lap":"3 or 6","mibLease":15000,"mibFinance":15000,"mibNon":15000,"supportEnds":"Mar 2027","residuals":[48,46,44,41,36,34,32]},{"my":26,"class":"EQS-","model":"EQS400X4","mfA1T2":"0.00147","mfT3T4":"0.00237","tier1Pmt":1219,"tier1Term":36,"tier3Pmt":1199,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":10000,"supportEnds":"Jan 2027","residuals":[48,46,42,37,29,25,21]},{"my":26,"class":"EQS-","model":"EQS550X4","mfA1T2":"0.00138","mfT3T4":"0.00228","tier1Pmt":1499,"tier1Term":36,"tier3Pmt":1479,"tier3Term":36,"exCvpAdj":"-$300","lap":"3 or 6","mibLease":3500,"mibFinance":3500,"mibNon":3500,"fleetLease":4000,"fleetFinance":4000,"fleetNon":4000,"csip":10000,"supportEnds":"Jan 2027","residuals":[49,47,43,38,31,27,24]},{"my":26,"class":"SUV","model":"EQS680Z4","mfA1T2":"0.00001","mfT3T4":"0.00091","exCvpAdj":"N/A","lap":"3 or 6","mibLease":25000,"mibFinance":25000,"mibNon":25000,"supportEnds":"TBD","residuals":[44,40,38,33,27,26,26]},{"my":26,"class":"G","model":"G550W4","mfA1T2":"std.","mfT3T4":"std.","exCvpAdj":"N/A","lap":"N/A","supportEnds":"Mar 2027","residuals":[58,54,51,47,43,40,37]},{"my":26,"class":"G","model":"G580W4E","mfA1T2":"0.00172","mfT3T4":"0.00262","exCvpAdj":"N/A","lap":"3 or 6","mibLease":5000,"mibFinance":5000,"mibNon":5000,"fleetLease":5500,"fleetFinance":5500,"fleetNon":5500,"csip":10000,"supportEnds":"Feb 2027","residuals":[52,48,47,43,37,33,30]}];
+var SUPPLEMENT = [
+ {my:26,model:"GLC350e4",mfA1T2:"0.00076",mfT3T4:"0.00166",tier1Pmt:499,tier1Term:24,tier3Pmt:499,tier3Term:24,exCvpAdj:"-$100",lap:"3 or 6",mibLease:3500,mibFinance:2000,deap:4500,fleetLease:4000,fleetFinance:2500,fleetNon:500,csip:4000,supportEnds:"Feb 2027",residuals:[61,56,51,47,40,36,29],mf24A1T2:"0.00035",mf24T3T4:"0.00125",pmt24:499,delta36:"-$60"},
+ {my:26,model:"GLC63W4e",mfA1T2:"0.00217",mfT3T4:"0.00307",tier1Pmt:889,tier1Term:24,tier3Pmt:879,tier3Term:24,exCvpAdj:"-$100",lap:"3 or 6",mibLease:3500,mibFinance:2000,deap:4500,fleetLease:4000,fleetFinance:2500,fleetNon:500,csip:4000,supportEnds:"TBD",residuals:[67,60,55,50,44,39,32],mf24A1T2:"0.00233",mf24T3T4:"0.00323",pmt24:889,delta36:"-$30"},
+ {my:26,model:"GLE63W4s",mfA1T2:"0.00108",mfT3T4:"0.00198",exCvpAdj:"N/A",lap:"3 or 6",mibLease:10000,mibFinance:10000,mibNon:10000,deap:2500,csip:6000,supportEnds:"Mar 2027",residuals:[60,53,51,48,43,42,38],mf24A1T2:"0.00025",mf24T3T4:"0.00115",pmt24:1139,delta36:"N/A"},
+ {my:26,model:"SL680z4",mfA1T2:"std.",mfT3T4:"std.",exCvpAdj:"N/A",lap:"3 or 6",supportEnds:"Jan 2027",residuals:[52,48,43,40,35,31,28]}
+];
+SUPPLEMENT.forEach(function(s){MODELS.push(s);});
+MODELS.forEach(function(m){
+  if(m.my===26&&m.model==="GLE450E4"&&!m.mf24A1T2){
+    m.mf24A1T2="0.00099";m.mf24T3T4="0.00189";m.pmt24=739;m.delta36="-$40";
+  }
+});
+</script>
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function money(n){if(n==null||isNaN(n))return"—";return (n<0?"-$":"$")+Math.abs(Math.round(n)).toLocaleString("en-US");}
+function money2(n){if(n==null||isNaN(n))return"—";return (n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function mfDisp(v){if(v==null)return"—";if(v==="std.")return"Std";return v;}
+function mfNum(v){if(v==null||v==="std.")return null;var n=parseFloat(v);return isNaN(n)?null:n;}
+var TERMS=[24,30,36,42,48,54,60];
+var MILES=[7500,10000,12000,15000,20000];
+function mileAdj(mi,term){
+  if(mi===7500)return 4; if(mi===10000)return 3; if(mi===12000)return 2;
+  if(mi===20000)return term<=48?-5:0; return 0;
+}
+function classOf(m){
+  var c=m.model.toUpperCase();
+  if(c.indexOf("AMGEQE")===0)return c.indexOf("X")>0?"EQE-SUV":"EQE";
+  if(c==="EQS680Z4")return"EQS-SUV";
+  if(c.indexOf("AMGGT")===0)return"GT";
+  var p=["CLA","CLE","GLA","GLB","GLC","GLE","GLS","EQE","EQS","GT","SL"];
+  for(var i=0;i<p.length;i++){if(c.indexOf(p[i])===0){
+    if(p[i]==="EQE")return c.indexOf("X")>0?"EQE-SUV":"EQE";
+    if(p[i]==="EQS")return c.indexOf("X")>0?"EQS-SUV":"EQS";
+    return p[i];}}
+  if(/^S\d/.test(c))return"S";
+  if(/^E\d/.test(c))return"E";
+  if(/^C\d/.test(c))return"C";
+  if(/^G\d/.test(c))return"G";
+  return m.class||"—";
+}
+function isESedan(m){return classOf(m)==="E"&&!/S4$/.test(m.model.toUpperCase());}
+function goalCash(m){
+  var cl=classOf(m);
+  if(m.my===26){
+    if(isESedan(m)||cl==="CLE"||cl==="GLS"||cl==="EQE"||cl==="EQE-SUV"||cl==="EQS"||cl==="EQS-SUV")return 1000;
+    if(cl==="C"||cl==="GLA"||cl==="GLB")return 750;
+  }else{
+    if(cl==="C"||isESedan(m)||cl==="CLA"||cl==="CLE"||cl==="GLC")return 500;
+  }
+  return 0;
+}
+function aprText(m){
+  var cl=classOf(m);
+  if(cl==="GLB")return"0.90% (24–60m) · 2.99% (61–72m) A1–T2";
+  if(m.my===26){
+    if(cl==="G")return"No special APR (G excluded) — standard retail rates";
+    return"1.99% (24m) · 2.99% (25–60m) · 4.99% (61–72m) A1–T2";
+  }
+  if(cl==="GLS"||cl==="GLE")return"4.99% (24–60m) · 6.99% (61–72m) A1–T2";
+  if(["GLC","E","CLE","CLA","C","EQE","EQE-SUV","EQS","EQS-SUV"].indexOf(cl)>=0)
+    return"3.99% (24–60m) · 5.99% (61–72m) A1–T2";
+  return"No MY27 special APR listed for this class — standard retail rates";
+}
+function key(m){return m.my+":"+m.model;}
+function findModel(my,code){return MODELS.filter(function(m){return m.my===my&&m.model===code;})[0];}
+
+/* ---------- state ---------- */
+var state={
+  view:"home", my:26, cls:"ALL", query:"", kb:false,
+  model:null, miles:15000,
+  favs:{}, recent:[],
+  calc:null
+};
+var VIEWS=[["home","Models"],["specials","24M Specials"],["boards","Boards"],["guide","Guidelines"]];
+function renderTabs(){
+  $("#tabs").innerHTML=VIEWS.map(function(v){
+    var cur=(state.view===v[0])||(v[0]==="home"&&(state.view==="model"||state.view==="calc"));
+    return '<button data-view="'+v[0]+'" '+(cur?'aria-current="page"':'')+'>'+v[1]+'</button>';
+  }).join("");
+  Array.prototype.forEach.call($("#tabs").querySelectorAll("button"),function(b){
+    b.onclick=function(){go(b.dataset.view);};
+  });
+}
+function go(view,model){
+  if(model)state.model=model;
+  state.view=view; render();
+  window.scrollTo(0,0);
+  var f=$("#app button, #app input"); if(f&&document.documentElement.dataset.hatchTarget==="display_glasses")f.focus();
+}
+function openModel(m){
+  state.model=m; state.miles=15000;
+  state.recent=[key(m)].concat(state.recent.filter(function(k){return k!==key(m);})).slice(0,6);
+  go("model");
+}
+function starBtn(m){
+  var on=!!state.favs[key(m)];
+  return '<button class="star'+(on?" on":"")+'" data-star="'+esc(key(m))+'" aria-label="Favorite '+esc(m.model)+'" aria-pressed="'+on+'">'+(on?"★":"☆")+'</button>';
+}
+function wireStars(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-star]"),function(b){
+    b.onclick=function(e){e.stopPropagation();
+      var k=b.dataset.star; state.favs[k]=!state.favs[k]; if(!state.favs[k])delete state.favs[k];
+      render();};
+  });
+}
+function modelRow(m,right){
+  return '<div style="display:flex;gap:4px;align-items:stretch">'
+    +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+    +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span>'
+    +(m.mf24A1T2?'<span class="badge">24M SPECIAL</span>':'')
+    +'<br><span class="meta">'+esc(classOf(m))+' · 24m residual '+m.residuals[0]+'% @15k'
+    +(m.mibLease?' · MIB lease '+money(m.mibLease):'')+'</span></span>'
+    +'<span class="right">'+right+'</span></button>'+starBtn(m)+'</div>';
+}
+function wireRows(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-open]"),function(b){
+    b.onclick=function(){var p=b.dataset.open.split(":");openModel(findModel(+p[0],p[1]));};
+  });
+  wireStars(root);
+}
+
+/* ---------- home ---------- */
+function renderHome(app){
+  var anchors=[["C300W",439],["GLC300W",449],["GLE350W",619],["GLS450W4",969]];
+  var classes=["ALL"];
+  MODELS.filter(function(m){return m.my===state.my;}).forEach(function(m){
+    var c=classOf(m); if(classes.indexOf(c)<0)classes.push(c);});
+  var q=state.query.trim().toUpperCase();
+  var ORDER=["CLA","C","E","EQE","CLE","S","EQS","GT","SL","GLA","GLB","GLC","GLE","EQE-SUV","GLS","EQS-SUV","G"];
+  var glasses=document.documentElement.dataset.hatchTarget==="display_glasses";
+  var list=MODELS.filter(function(m){
+    return m.my===state.my&&(state.cls==="ALL"||classOf(m)===state.cls)
+      &&(!q||m.model.toUpperCase().indexOf(q)>=0||classOf(m).indexOf(q)>=0);
+  }).sort(function(a,b){
+    var d=ORDER.indexOf(classOf(a))-ORDER.indexOf(classOf(b));
+    return d||a.model.localeCompare(b.model);});
+  var pickClass=glasses&&state.cls==="ALL"&&!q;
+  if(pickClass)list=[];
+  var favList=MODELS.filter(function(m){return state.favs[key(m)];});
+  var recentList=state.recent.map(function(k){var p=k.split(":");return findModel(+p[0],p[1]);}).filter(Boolean);
+  var kbKeys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-".split("");
+  app.innerHTML=
+    '<div class="seg" role="group" aria-label="Model year">'
+    +[26,27].map(function(y){return '<button data-my="'+y+'" aria-pressed="'+(state.my===y)+'">MY'+y+(y===26?" · 24M specials":"")+'</button>';}).join("")
+    +'</div>'
+    +'<div class="anchors">'+anchors.map(function(a){
+        var m=findModel(26,a[0]);
+        return '<button class="anchor" data-open="26:'+a[0]+'"><span class="p num">$'+a[1]+'</span>'
+          +'<div class="m">MY26 '+a[0]+'</div><div class="t">24 mo featured · MF '+(m?mfDisp(m.mf24A1T2):"—")+' A1–T2</div></button>';
+      }).join("")+'</div>'
+    +'<button class="cta" id="goSpecials">24-Month Specials board →</button>'
+    +'<div class="searchrow"><input id="q" type="text" inputmode="search" autocomplete="off" '
+    +'placeholder="Search model code — GLC, E53, GLE…" value="'+esc(state.query)+'" aria-label="Search model code">'
+    +'<button id="kbToggle" aria-pressed="'+state.kb+'">Keyboard</button></div>'
+    +'<div class="keyboard'+(state.kb?" open":"")+'" id="kb">'
+    +kbKeys.map(function(k){return '<button data-k="'+k+'">'+k+'</button>';}).join("")
+    +'<button class="wide" data-k="BACK">⌫ Delete</button><button class="wide" data-k="CLEAR">Clear</button>'
+    +'</div>'
+    +(favList.length?'<h3>★ Favorites</h3><div class="list">'+favList.map(function(m){
+        return modelRow(m,'<span class="mf num">'+mfDisp(m.mf24A1T2||m.mfA1T2)+'</span><br><span class="pay">'+(m.pmt24?money(m.pmt24)+"/24m":"MF A1–T2")+'</span>');}).join("")+'</div>':"")
+    +(recentList.length&&!q?'<h3>Recently viewed</h3><div class="chips">'+recentList.map(function(m){
+        return '<button data-open="'+esc(key(m))+'">MY'+m.my+' '+esc(m.model)+'</button>';}).join("")+'</div>':"")
+    +'<div class="chips">'+classes.map(function(c){
+        return '<button data-cls="'+c+'" aria-pressed="'+(state.cls===c)+'">'+c+'</button>';}).join("")+'</div>'
+    +(pickClass?'<p class="note">Pick a class above — or search a model code — to see models.</p>'
+      :'<p class="note">'+list.length+' MY'+state.my+' models. Money factor shown is the 24-month special where one exists, otherwise the 24–51m buy rate (A1–T2).</p>')
+    +'<div class="list">'+list.map(function(m){
+        var mf=m.mf24A1T2||m.mfA1T2;
+        var pay=m.pmt24?money(m.pmt24)+" / 24m":(m.tier1Pmt?money(m.tier1Pmt)+" / "+m.tier1Term+"m Tier I":"—");
+        return modelRow(m,'<span class="mf num">'+mfDisp(mf)+'</span><br><span class="pay">'+pay+'</span>');
+      }).join("")+'</div>'
+    +(list.length||pickClass?"":'<p class="note">No models match. Clear the search or pick another class.</p>');
+  Array.prototype.forEach.call(app.querySelectorAll("[data-my]"),function(b){
+    b.onclick=function(){state.my=+b.dataset.my;state.cls="ALL";render();};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-cls]"),function(b){
+    b.onclick=function(){state.cls=b.dataset.cls;render();};});
+  $("#goSpecials").onclick=function(){go("specials");};
+  var qEl=$("#q");
+  qEl.oninput=function(){state.query=qEl.value;
+    var pos=qEl.selectionStart; render();
+    var nq=$("#q"); nq.focus(); try{nq.setSelectionRange(pos,pos);}catch(e){}};
+  $("#kbToggle").onclick=function(){state.kb=!state.kb;render();};
+  Array.prototype.forEach.call(app.querySelectorAll("[data-k]"),function(b){
+    b.onclick=function(){var k=b.dataset.k;
+      if(k==="BACK")state.query=state.query.slice(0,-1);
+      else if(k==="CLEAR")state.query="";
+      else state.query+=k;
+      render();};});
+  wireRows(app);
+}
+
+/* ---------- 24m specials board ---------- */
+function specialsList(){
+  return MODELS.filter(function(m){return m.mf24A1T2;})
+    .sort(function(a,b){return (a.pmt24||99999)-(b.pmt24||99999);});
+}
+function renderSpecials(app){
+  var list=specialsList();
+  app.innerHTML='<h2>24-Month Lease Specials</h2>'
+    +'<p class="note">'+list.length+' MY26 models with a special 24-month money factor, sorted by featured 24m payment. '
+    +'Same incentives as other terms — cash programs and LAP included. Max lease participation 0.00060. '
+    +'Where a special 24m MF exists, the 24–51m MF may not be used for the 24-month term.</p>'
+    +'<div class="list">'+list.map(function(m,i){
+      return '<div style="display:flex;gap:4px;align-items:stretch"><span class="boardrank">'+(i+1)+'</span>'
+        +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+        +'<span><span class="code">'+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))
+        +' · MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2 / '+mfDisp(m.mf24T3T4)+' T3–T4'
+        +' · residual '+m.residuals[0]+'% @15k'+(m.mibLease?' · MIB '+money(m.mibLease):'')+'</span></span>'
+        +'<span class="right"><span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">/ 24m · Δ36 '+esc(m.delta36||"—")+'</span></span>'
+        +'</button>'+starBtn(m)+'</div>';
+    }).join("")+'</div>';
+  wireRows(app);
+}
+
+/* ---------- boards ---------- */
+function renderBoards(app){
+  function board(title,note,list,rightFn){
+    return '<h3>'+title+'</h3><p class="note">'+note+'</p><div class="list">'
+      +list.map(function(m,i){
+        return '<div style="display:flex;gap:4px;align-items:stretch"><span class="boardrank">'+(i+1)+'</span>'
+          +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+          +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))+'</span></span>'
+          +'<span class="right">'+rightFn(m)+'</span></button>'+starBtn(m)+'</div>';
+      }).join("")+'</div>';
+  }
+  var lowPmt=specialsList().slice(0,10);
+  var hiRes=MODELS.slice().sort(function(a,b){return b.residuals[0]-a.residuals[0];}).slice(0,10);
+  var bigMib=MODELS.filter(function(m){return m.mibLease;})
+    .sort(function(a,b){return b.mibLease-a.mibLease;}).slice(0,10);
+  app.innerHTML='<h2>Quick Boards</h2>'
+    +board("Lowest 24m payments","Featured 24-month special payment, MY26.",lowPmt,function(m){
+      return '<span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">MF '+mfDisp(m.mf24A1T2)+' · Δ36 '+esc(m.delta36||"—")+'</span>';})
+    +board("Highest 24m residuals","Residual % at 24 months, 15,000 mi/yr base. Add +3% at 10k/yr, +4% at 7.5k/yr.",hiRes,function(m){
+      return '<span class="mf num">'+m.residuals[0]+'%</span><br><span class="pay">36m '+m.residuals[2]+'%</span>';})
+    +board("Biggest MIB — MBFS lease","Mercedes Incentive Bonus on an MBFS lease.",bigMib,function(m){
+      return '<span class="mf num">'+money(m.mibLease)+'</span><br><span class="pay">finance '+money(m.mibFinance)+' · non-MBFS '+money(m.mibNon)+'</span>';});
+  wireRows(app);
+}
+
+/* ---------- model card ---------- */
+function kv(k,v,cls){return '<div class="kv"><span class="k">'+k+'</span><span class="v num '+(cls||"")+'">'+v+'</span></div>';}
+function renderModel(app){
+  var m=state.model; if(!m){go("home");return;}
+  var goal=goalCash(m);
+  var res24=m.residuals[0]+mileAdj(state.miles,24);
+  var hero;
+  if(m.mf24A1T2){
+    hero='<div class="label">24-MONTH SPECIAL · MONEY FACTOR A1–T2</div>'
+      +'<div class="mfbig num">'+mfDisp(m.mf24A1T2)+'</div>'
+      +'<div class="note">T3–T4 <b class="num" style="color:#fff">'+mfDisp(m.mf24T3T4)+'</b> · ≈ '+(mfNum(m.mf24A1T2)*2400).toFixed(2)+'% APR equiv. · max markup 0.00060</div>'
+      +'<div class="grid">'
+      +'<div class="stat"><div class="k">Featured 24m payment</div><div class="v num">'+money(m.pmt24)+'</div></div>'
+      +'<div class="stat"><div class="k">Δ vs 36-month</div><div class="v num good">'+esc(m.delta36||"—")+'</div></div>'
+      +'<div class="stat"><div class="k">24m residual @ '+(state.miles/1000)+'k/yr</div><div class="v num accent">'+res24+'%</div></div>'
+      +'</div>';
+  }else{
+    hero='<div class="label">24-MONTH</div>'
+      +'<div style="font-size:30px;font-weight:800;margin:6px 0">No 24m special — use the 24–51m MF</div>'
+      +'<div class="mfbig num">'+mfDisp(m.mfA1T2)+'</div>'
+      +'<div class="note">A1–T2 buy rate · T3–T4 <b class="num" style="color:#fff">'+mfDisp(m.mfT3T4)+'</b>'
+      +(mfNum(m.mfA1T2)?' · ≈ '+(mfNum(m.mfA1T2)*2400).toFixed(2)+'% APR equiv.':' · standard rate applies')+'</div>'
+      +'<div class="grid"><div class="stat"><div class="k">24m residual @ '+(state.miles/1000)+'k/yr</div>'
+      +'<div class="v num accent">'+res24+'%</div></div></div>';
+  }
+  var resRows=TERMS.map(function(t,i){
+    var adj=mileAdj(state.miles,t);
+    return '<tr><td>'+t+' mo</td><td>'+m.residuals[i]+'%</td><td>'+(adj>0?"+":"")+adj+'%</td>'
+      +'<td class="hl num">'+(m.residuals[i]+adj)+'%</td></tr>';
+  }).join("");
+  app.innerHTML=
+    '<button class="backbtn" id="back">← All models</button>'
+    +'<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:8px 0">MY'+m.my+' '+esc(m.model)
+    +' <span class="note" style="font-size:20px">'+esc(classOf(m))+'</span></h2>'+starBtn(m)+'</div>'
+    +'<div class="hero24">'+hero+'</div>'
+    +'<button class="cta" id="toCalc">Lease calculator — 24 vs 36 →</button>'
+    +'<h3>Residuals by term</h3>'
+    +'<div class="seg" role="group" aria-label="Miles per year">'
+    +MILES.map(function(mi){return '<button data-mi="'+mi+'" aria-pressed="'+(state.miles===mi)+'">'+(mi/1000)+'k/yr</button>';}).join("")
+    +'</div>'
+    +'<table><thead><tr><th>Term</th><th>Base @15k</th><th>Mileage adj.</th><th>Residual</th></tr></thead>'
+    +'<tbody>'+resRows+'</tbody></table>'
+    +'<p class="small">Base residuals at 15,000 mi/yr. 7.5k +4% · 10k +3% · 12k +2% · 20k −5% (24–48m). '
+    +'MSRP ≥ MRM: −3%. Extra miles $0.20/mi purchased, $0.25/mi excess (Exclusive $1/$1).</p>'
+    +'<h3>Incentives stack</h3>'
+    +kv("MIB — MBFS lease",money(m.mibLease),"good")
+    +kv("MIB — MBFS finance",money(m.mibFinance))
+    +kv("MIB — non-MBFS",money(m.mibNon))
+    +kv("Lease bonus cash","—")
+    +kv("Q4 4th &amp; Goal cash",goal?money(goal):"—",goal?"good":"")
+    +kv("DEAP (excl. dealer contribution)",money(m.deap))
+    +kv("Fleet / Star Access — MBFS lease",money(m.fleetLease))
+    +kv("Fleet — MBFS finance",money(m.fleetFinance))
+    +kv("Fleet — non-MBFS",money(m.fleetNon))
+    +kv("CSIP",money(m.csip))
+    +kv("LAP (Loyalty Accelerator)",m.lap?esc(m.lap)+" payments":"—")
+    +'<p class="small">CSIP does not stack with MIB/fleet per the compatibility matrix. MIB stacks with the special lease rate, LAP and single-pay.</p>'
+    +'<h3>Featured payments &amp; rates</h3>'
+    +kv("Tier I featured",m.tier1Pmt?money(m.tier1Pmt)+" / "+m.tier1Term+" mos":"—")
+    +kv("Tier III featured",m.tier3Pmt?money(m.tier3Pmt)+" / "+m.tier3Term+" mos":"—")
+    +kv("Tier III ex-CVP max pmt adjustment",esc(m.exCvpAdj||"—"))
+    +kv("Money factor 24–51m · A1–T2",mfDisp(m.mfA1T2))
+    +kv("Money factor 24–51m · T3–T4",mfDisp(m.mfT3T4))
+    +kv("APR special",aprText(m))
+    +kv("Support ends",esc(m.supportEnds||"—"));
+  $("#back").onclick=function(){go("home");};
+  $("#toCalc").onclick=function(){initCalc(m);go("calc");};
+  Array.prototype.forEach.call(app.querySelectorAll("[data-mi]"),function(b){
+    b.onclick=function(){state.miles=+b.dataset.mi;render();};});
+  wireStars(app);
+}
+
+/* ---------- calculator ---------- */
+function initCalc(m){
+  state.calc={
+    model:m, msrp:"", discount:"", discountPct:"",
+    term:24, miles:10000, tier:"A1T2",
+    inc:{
+      mib:{on:!!m.mibLease,amt:m.mibLease||0,label:"MIB — MBFS lease"},
+      bonus:{on:false,amt:0,label:"Lease bonus cash"},
+      goal:{on:goalCash(m)>0,amt:goalCash(m),label:"Q4 4th & Goal cash"},
+      fleet:{on:false,amt:m.fleetLease||0,label:"Fleet / Star Access — lease"},
+      csip:{on:false,amt:m.csip||0,label:"CSIP"}
+    },
+    down:0, acq:1095, doc:0, capFees:true, taxRate:9.13,
+    msd:0, msdStep:0.00007, singlePay:false, markup:0, mrm:false, mfOverride:""
+  };
+}
+function buyRate(c,term){
+  var m=c.model;
+  if(term===24&&m.mf24A1T2)return mfNum(c.tier==="A1T2"?m.mf24A1T2:m.mf24T3T4);
+  return mfNum(c.tier==="A1T2"?m.mfA1T2:m.mfT3T4);
+}
+function markupCap(c,term){
+  var m=c.model;
+  if(term===24&&m.mf24A1T2)return 0.00060;
+  if(buyRate(c,term)==null)return 0.00100; /* standard rate; 0.00080 for T4 */
+  return 0.00060; /* special lease rate */
+}
+function compute(c,term){
+  var m=c.model;
+  var msrp=parseFloat(c.msrp)||0;
+  var disc=(parseFloat(c.discount)||0)+msrp*(parseFloat(c.discountPct)||0)/100;
+  var incTotal=0;
+  Object.keys(c.inc).forEach(function(k){if(c.inc[k].on)incTotal+=parseFloat(c.inc[k].amt)||0;});
+  var down=c.singlePay?0:(parseFloat(c.down)||0);
+  var fees=(parseFloat(c.acq)||0)+(parseFloat(c.doc)||0);
+  var capFees=c.capFees?fees:0, upfrontFees=c.capFees?0:fees;
+  var adjCap=msrp-disc-incTotal-down+capFees;
+  var ti=TERMS.indexOf(term);
+  var resPct=m.residuals[ti]+mileAdj(c.miles,term)+(c.mrm?-3:0);
+  var resVal=msrp*resPct/100;
+  var buy=buyRate(c,term);
+  var override=parseFloat(c.mfOverride);
+  var baseMF=!isNaN(override)&&c.mfOverride!==""?override:buy;
+  var mf=null;
+  if(baseMF!=null){
+    mf=baseMF+(parseFloat(c.markup)||0);
+    if(c.singlePay)mf=Math.max(0.00001,mf-0.00060);
+    else mf=Math.max(0.00001,mf-c.msd*(parseFloat(c.msdStep)||0));
+  }
+  var dep=term?(adjCap-resVal)/term:0;
+  var rent=mf==null?null:(adjCap+resVal)*mf;
+  var basePmt=rent==null?null:dep+rent;
+  var taxRate=(parseFloat(c.taxRate)||0)/100;
+  var taxMo=basePmt==null?null:basePmt*taxRate;
+  var totalMo=basePmt==null?null:basePmt+taxMo;
+  var upfrontTax=(down+incTotal+upfrontFees)*taxRate;
+  var msdEach=totalMo==null?0:Math.ceil(totalMo/50)*50;
+  var msdTotal=c.singlePay?0:c.msd*msdEach;
+  var due,totalPayments;
+  if(c.singlePay){
+    totalPayments=totalMo==null?null:totalMo*term;
+    due=totalPayments==null?null:totalPayments+upfrontFees+upfrontTax;
+  }else{
+    totalPayments=totalMo==null?null:totalMo*term;
+    due=totalMo==null?null:totalMo+down+upfrontFees+upfrontTax;
+  }
+  var eff=(due==null||totalPayments==null)?null:
+    (c.singlePay?due:totalPayments+down+upfrontFees+upfrontTax)/term;
+  return{msrp:msrp,disc:disc,incTotal:incTotal,down:down,fees:fees,capFees:capFees,
+    upfrontFees:upfrontFees,adjCap:adjCap,resPct:resPct,resVal:resVal,buy:buy,mf:mf,
+    dep:dep,rent:rent,basePmt:basePmt,taxMo:taxMo,totalMo:totalMo,upfrontTax:upfrontTax,
+    msdEach:msdEach,msdTotal:msdTotal,due:due,totalPayments:totalPayments,eff:eff,term:term};
+}
+function segBtns(attr,vals,cur,fmt){
+  return '<div class="seg" role="group">'+vals.map(function(v){
+    return '<button data-'+attr+'="'+v+'" aria-pressed="'+(String(cur)===String(v))+'">'+fmt(v)+'</button>';}).join("")+'</div>';
+}
+function renderCalc(app){
+  var c=state.calc; if(!c){initCalc(state.model||findModel(26,"GLC300W"));c=state.calc;}
+  var m=c.model, r=compute(c,c.term), cap=markupCap(c,c.term);
+  var overCap=(parseFloat(c.markup)||0)>cap+1e-9;
+  var csipConflict=c.inc.csip.on&&(c.inc.mib.on||c.inc.fleet.on);
+  function numField(id,label,val,step){
+    return '<div class="field"><label for="'+id+'">'+label+'</label>'
+      +'<input type="number" inputmode="decimal" id="'+id+'" value="'+esc(val)+'" step="'+(step||"any")+'"></div>';
+  }
+  var incRows=Object.keys(c.inc).map(function(k){
+    var inc=c.inc[k];
+    return '<div class="incrow"><button class="toggle" data-inc="'+k+'" aria-pressed="'+inc.on+'">'
+      +'<span class="box">'+(inc.on?"✓":"")+'</span><span>'+inc.label+'</span></button>'
+      +'<input type="number" inputmode="decimal" data-incamt="'+k+'" value="'+inc.amt+'" aria-label="'+inc.label+' amount"></div>';
+  }).join("");
+  var r24=compute(c,24), r36=compute(c,36);
+  function vsCol(rr,label){
+    var win=rr.totalMo!=null&&((rr.term===24&&r36.totalMo!=null&&rr.totalMo<r36.totalMo)||(rr.term===36&&r24.totalMo!=null&&rr.totalMo<r24.totalMo));
+    return '<div class="col'+(win?" win":"")+'"><div class="term">'+label+'</div>'
+      +'<div class="p num">'+(rr.totalMo==null?"—":money(rr.totalMo))+'<span style="font-size:20px;color:var(--dim)">/mo</span></div>'
+      +'<div class="note">MF <span class="num">'+(rr.mf==null?"Std — enter MF":rr.mf.toFixed(5))+'</span>'
+      +' · residual '+rr.resPct+'%<br>Due at signing '+money(rr.due)
+      +'<br>Total of payments '+money(rr.totalPayments)+'</div></div>';
+  }
+  var saveLine="";
+  if(r24.totalMo!=null&&r36.totalMo!=null){
+    var d=r36.totalMo-r24.totalMo;
+    saveLine='<div class="savings">'+(d>0?"24m is "+money(d)+"/mo less than 36m":d<0?"36m is "+money(-d)+"/mo less than 24m":"24m and 36m payments are equal")+'</div>';
+  }
+  app.innerHTML=
+    '<button class="backbtn" id="back">← MY'+m.my+' '+esc(m.model)+' program card</button>'
+    +'<h2 style="margin:8px 0">Lease Calculator</h2>'
+    +'<p class="note">MY'+m.my+' '+esc(m.model)+' ('+esc(classOf(m))+')'
+    +(m.mf24A1T2?' · 24m special MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2':' · no 24m special')
+    +' · 24–51m MF <span class="num">'+mfDisp(m.mfA1T2)+'</span> A1–T2</p>'
+    +'<div class="grid2">'
+    +numField("msrp","MSRP $",c.msrp)
+    +numField("discount","Dealer discount $",c.discount)
+    +numField("discountPct","…or discount % of MSRP",c.discountPct)
+    +numField("down","Down payment / cap reduction $",c.singlePay?0:c.down)
+    +'</div>'
+    +'<div class="field"><label>Term (months)</label>'+segBtns("term",TERMS,c.term,function(v){return v;})+'</div>'
+    +'<div class="field"><label>Miles / year</label>'+segBtns("miles",MILES,c.miles,function(v){return (v/1000)+"k";})+'</div>'
+    +'<div class="field"><label>Credit tier</label>'+segBtns("tier",["A1T2","T3T4"],c.tier,function(v){return v==="A1T2"?"A1 – T2":"T3 – T4";})+'</div>'
+    +'<h3>Incentives (cap-cost reductions)</h3>'+incRows
+    +(csipConflict?'<div class="warnbox">Compatibility warning: CSIP does not stack with MIB / fleet per the program matrix. Verify before quoting.</div>':"")
+    +'<div class="grid2">'
+    +numField("acq","Acquisition fee $",c.acq)
+    +numField("doc","Dealer / doc fees $",c.doc)
+    +numField("taxRate","Tax rate % (on payment + upfront)",c.taxRate)
+    +numField("mfOverride","MF override (blank = buy rate; needed if Std)",c.mfOverride,"0.00001")
+    +'</div>'
+    +'<button class="toggle" id="capFees" aria-pressed="'+c.capFees+'"><span class="box">'+(c.capFees?"✓":"")+'</span><span>Capitalize fees into cap cost</span></button>'
+    +'<button class="toggle" id="mrm" aria-pressed="'+c.mrm+'"><span class="box">'+(c.mrm?"✓":"")+'</span><span>MSRP ≥ MRM (−3% residual)</span></button>'
+    +'<button class="toggle" id="singlePay" aria-pressed="'+c.singlePay+'"><span class="box">'+(c.singlePay?"✓":"")+'</span><span>Single-pay lease (−0.00060 MF, min 0.00001; no MSD / cap reduction)</span></button>'
+    +'<div class="field"><label>Multiple security deposits (0–10, each −'+c.msdStep+' MF)</label>'
+    +'<div class="stepper"><button id="msdMinus" aria-label="Fewer MSDs">−</button>'
+    +'<span class="val num">'+c.msd+'</span><button id="msdPlus" aria-label="More MSDs">+</button></div>'
+    +(r.msdTotal?'<p class="note">Refundable MSD total ≈ '+money(r.msdTotal)+' ('+c.msd+' × '+money(r.msdEach)+', est. monthly rounded up to $50) — due at signing on top, returned at lease end.</p>':"")
+    +'</div>'
+    +'<div class="field"><label>Dealer MF markup — cap '+cap.toFixed(5)+' ('+(cap===0.0006?"special rate":"standard rate; 0.00080 for T4")+')</label>'
+    +'<div class="stepper"><button id="mkMinus" aria-label="Less markup">−</button>'
+    +'<span class="val num">'+(parseFloat(c.markup)||0).toFixed(5)+'</span>'
+    +'<button id="mkPlus" aria-label="More markup">+</button></div>'
+    +'<input type="range" id="mkRange" min="0" max="'+cap+'" step="0.00001" value="'+Math.min(parseFloat(c.markup)||0,cap)+'" aria-label="MF markup slider">'
+    +(overCap?'<div class="warnbox">Markup exceeds the '+cap.toFixed(5)+' participation cap for this program.</div>':"")
+    +'</div>'
+    +'<div class="result"><div class="note" style="font-weight:800;letter-spacing:.06em">'
+    +(c.singlePay?"SINGLE PAYMENT":"MONTHLY PAYMENT")+' · '+c.term+' MO · '+(c.miles/1000)+'K/YR</div>'
+    +'<div class="monthly num">'+(c.singlePay?money(r.due):(r.totalMo==null?"—":money(r.totalMo)))+'</div>'
+    +(r.totalMo==null?'<p class="note">Standard money factor — enter the contract MF in the override field to price this lease. Standard buy rates: A1 0.00330 · T1 0.00365 · T2 0.00410 · T3 0.00530 · T4 0.00665.</p>'
+      :'<p class="note">Base '+money2(r.basePmt)+' + tax '+money2(r.taxMo)+' · MF <span class="num">'+r.mf.toFixed(5)+'</span> ≈ '+(r.mf*2400).toFixed(2)+'% APR equiv.</p>')
+    +'</div>'
+    +'<h3>24 vs 36 — same car, same deal</h3>'
+    +'<div class="vs">'+vsCol(r24,"24 MONTHS"+(m.mf24A1T2?" · SPECIAL MF":""))+vsCol(r36,"36 MONTHS")+'</div>'
+    +saveLine
+    +'<h3>Deal breakdown ('+c.term+' mo)</h3>'
+    +kv("MSRP",money(r.msrp))
+    +kv("Dealer discount","−"+money(r.disc))
+    +kv("Incentives applied","−"+money(r.incTotal),"good")
+    +kv("Down payment (cap reduction)","−"+money(r.down))
+    +kv("Capitalized fees","+"+money(r.capFees))
+    +kv("Adjusted cap cost",money(r.adjCap))
+    +kv("Residual "+r.resPct+"% of MSRP",money(r.resVal))
+    +kv("Depreciation / mo",money2(r.dep))
+    +kv("Rent charge / mo",r.rent==null?"—":money2(r.rent))
+    +kv("Buy-rate MF",r.buy==null?"Std":r.buy.toFixed(5))
+    +kv("Contract MF",r.mf==null?"—":r.mf.toFixed(5)+"  (≈ "+(r.mf*2400).toFixed(2)+"% APR)")
+    +kv("Base payment",r.basePmt==null?"—":money2(r.basePmt))
+    +kv("Monthly tax",r.taxMo==null?"—":money2(r.taxMo))
+    +'<h3>Due at signing</h3>'
+    +(c.singlePay
+      ?kv("Single payment (all "+c.term+" mos, incl. tax)",money(r.totalPayments))
+      :kv("First monthly payment",money(r.totalMo))+kv("Down payment",money(r.down)))
+    +kv("Upfront fees",money(r.upfrontFees))
+    +kv("Upfront tax (cap reduction + incentives + upfront fees)",money(r.upfrontTax))
+    +(r.msdTotal?kv("Refundable MSDs (separate)",money(r.msdTotal)):"")
+    +kv("Total due at signing",money(r.due),"good")
+    +kv("Total of payments",money(r.totalPayments))
+    +kv("Effective monthly cost (all-in ÷ term)",money(r.eff))
+    +'<p class="small">Estimate only. CA-style tax: monthly tax on the payment, upfront tax on cap reduction, incentives and upfront fees. '
+    +'Confirm tax treatment, fees, MRM and program compatibility in MBFS/NetStar before quoting.</p>';
+  /* wiring */
+  $("#back").onclick=function(){go("model");};
+  ["msrp","discount","discountPct","down","acq","doc","taxRate","mfOverride"].forEach(function(id){
+    var el=$("#"+id); if(!el)return;
+    el.oninput=function(){c[id]=el.value;renderCalcKeepFocus(id);};
+  });
+  Array.prototype.forEach.call(app.querySelectorAll("[data-term]"),function(b){
+    b.onclick=function(){c.term=+b.dataset.term;render();};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-miles]"),function(b){
+    b.onclick=function(){c.miles=+b.dataset.miles;render();};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-tier]"),function(b){
+    b.onclick=function(){c.tier=b.dataset.tier;render();};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-inc]"),function(b){
+    b.onclick=function(){var k=b.dataset.inc;c.inc[k].on=!c.inc[k].on;render();};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-incamt]"),function(el){
+    el.oninput=function(){c.inc[el.dataset.incamt].amt=el.value;
+      renderCalcKeepFocus(null,el.dataset.incamt);};});
+  $("#capFees").onclick=function(){c.capFees=!c.capFees;render();};
+  $("#mrm").onclick=function(){c.mrm=!c.mrm;render();};
+  $("#singlePay").onclick=function(){c.singlePay=!c.singlePay;if(c.singlePay){c.msd=0;c.down=0;}render();};
+  $("#msdMinus").onclick=function(){c.msd=Math.max(0,c.msd-1);render();};
+  $("#msdPlus").onclick=function(){if(!c.singlePay)c.msd=Math.min(10,c.msd+1);render();};
+  $("#mkMinus").onclick=function(){c.markup=Math.max(0,(parseFloat(c.markup)||0)-0.0001);render();};
+  $("#mkPlus").onclick=function(){c.markup=Math.min(cap,(parseFloat(c.markup)||0)+0.0001);render();};
+  var rg=$("#mkRange");
+  rg.oninput=function(){c.markup=parseFloat(rg.value);renderCalcKeepFocus("mkRange");};
+}
+function renderCalcKeepFocus(id,incKey){
+  var app=$("#app"); renderCalc(app);
+  var el=id?$("#"+id):app.querySelector('[data-incamt="'+incKey+'"]');
+  if(el){el.focus();try{var v=el.value;el.setSelectionRange(v.length,v.length);}catch(e){}}
+}
+
+/* ---------- guidelines ---------- */
+function renderGuide(app){
+  app.innerHTML='<div class="guide"><h2>Program Guidelines</h2>'
+  +'<h3>Validity &amp; deadlines</h3><ul>'
+  +'<li>Programs valid <b>Dec 1, 2026 – Jan 4, 2027</b> (Guide v1.0).</li>'
+  +'<li>Credit applications submitted by <b>Jan 4, 2027</b>; contracts dated on/before <b>Jan 4, 2027</b> and received by MBFS for booking no later than <b>Jan 11, 2027</b>.</li>'
+  +'<li>Support end dates are subject to change — check the model card.</li></ul>'
+  +'<h3>24-month special</h3><ul>'
+  +'<li>Special 24m money factors on 32 MY26 models (see the 24M Specials board).</li>'
+  +'<li>24-month offers are eligible for the <b>same incentives as other terms</b>, including cash programs and LAP.</li>'
+  +'<li>Where a special 24m MF exists, the 24–51m MF <b>may not</b> be used for the 24-month term.</li>'
+  +'<li>Max lease participation on the special rate: <b>0.00060</b> (A1–T4).</li></ul>'
+  +'<h3>Money factors &amp; participation caps</h3><ul>'
+  +'<li>Special lease rate: max markup <b>0.00060</b>. Standard lease rate: max <b>0.00100</b> (0.00080 for T4).</li>'
+  +'<li>Standard buy rates (MY26–27, 24–60m): A1 0.00330 · T1 0.00365 · T2 0.00410 · T3 0.00530 · T4 0.00665.</li>'
+  +'<li>“Std” on a model card means no special MF — standard rate applies.</li></ul>'
+  +'<h3>Residuals &amp; mileage</h3><ul>'
+  +'<li>Published residuals are at <b>15,000 mi/yr</b>. Adjust: 7,500/yr <b>+4%</b> (24–60m) · 10,000/yr <b>+3%</b> · 12,000/yr <b>+2%</b> · 20,000/yr <b>−5%</b> (24–48m).</li>'
+  +'<li>MSRP ≥ MRM: <b>−3%</b> residual (all terms).</li>'
+  +'<li>Extra miles purchasable at $0.20/mi; excess billed $0.25/mi. Exclusive models: $1 / $1.</li>'
+  +'<li>ex-CVP/Brass Hat/Demo under 2,000 mi: new residuals; 2,000–10,000 mi: new residuals with mileage adjustment; over 10,000 mi: not eligible for leasing.</li></ul>'
+  +'<h3>Single-pay &amp; MSDs</h3><ul>'
+  +'<li>Single-pay: MF reduction <b>0.00060</b>, minimum net rate <b>0.00001</b>, terms 24–60m, new MY26–27.</li>'
+  +'<li>Single-pay may not combine with MSDs or capitalized cost reductions.</li>'
+  +'<li>MSDs reduce the MF per deposit (calculator default −0.00007 each, up to 10) and are refundable.</li></ul>'
+  +'<h3>Incentives</h3><ul>'
+  +'<li><b>MIB</b> (Mercedes Incentive Bonus): select the Sales Program dropdown on the DDR screen by sale type. Walkaway Balloon uses MIB MBFS Lease; non-walkaway uses MIB MBFS Finance.</li>'
+  +'<li><b>Q4 4th &amp; Goal Cash:</b> $1,000 MY26 E-Sedan/CLE/GLS/EQE/EQS · $500 MY27 C/E-Sedan/CLA/CLE/GLC · $750 MY26 C/GLA/GLB.</li>'
+  +'<li>Compatibility highlights: MIB stacks with the special lease rate, LAP and single-pay. <b>CSIP does not stack with MIB/fleet</b> per the matrix — verify the full matrix before quoting.</li>'
+  +'<li>DEAP excludes dealer contribution. Fleet = Star Access (PEP enhancement published separately).</li></ul>'
+  +'<h3>LAP — Loyalty Accelerator</h3><ul>'
+  +'<li><b>3-payment credit:</b> maturing from any eligible MBFS First Class Lease / Walkaway Balloon into any new MY26/MY27 (incl. G580W4E; excl. G550W4, G63W4, vans).</li>'
+  +'<li><b>6-payment credit:</b> maturing from GLE/ML, GLS/GL or S-Class into any new MY26 (same exclusions).</li>'
+  +'<li>Original lease 18+ month term (MY26 S-Class 13+); new contract 18+ months. Certificate date must equal contract date; VIN must match the certificate. Contracts/certificates to the MBFS Business Center within 8 days after program month-end. Not in Puerto Rico.</li></ul>'
+  +'<h3>APR specials (A1–T2)</h3><ul>'
+  +'<li>MY26 all models excl. GLB/G: <b>1.99%</b> (24m) · <b>2.99%</b> (25–60m) · <b>4.99%</b> (61–72m).</li>'
+  +'<li>GLB: <b>0.90%</b> (24–60m) · <b>2.99%</b> (61–72m).</li>'
+  +'<li>MY27 GLC SUV/E/CLE/CLA/C/EQE/EQS: <b>3.99%</b> (24–60m) · <b>5.99%</b> (61–72m).</li>'
+  +'<li>MY27 GLS/GLE SUV: <b>4.99%</b> (24–60m) · <b>6.99%</b> (61–72m).</li>'
+  +'<li>No dealer reserve on advertised special retail rates; up to 1.50% on non-advertised.</li></ul>'
+  +'<h3>Program codes</h3><ul>'
+  +'<li><b>P91</b> standard new lease · <b>P95</b> special lease · <b>P93</b> standard single-pay · <b>P98</b> special single-pay</li>'
+  +'<li><b>Q03</b> special retail · <b>Q01</b> standard retail · <b>Q06/Q07</b> CPO · <b>Q09</b> non-walkaway balloon · <b>Q12</b> IL walkaway balloon</li>'
+  +'<li>Use correct ex-CVP vs CPO codes to prevent chargebacks.</li></ul>'
+  +'<div class="warnbox">Verify in NetStar/MBFS before quoting. Featured payments and incentives are program values, not a quote for a specific VIN.</div>'
+  +'</div>';
+}
+
+/* ---------- render + D-pad ---------- */
+function render(){
+  renderTabs();
+  var app=$("#app");
+  if(state.view==="home")renderHome(app);
+  else if(state.view==="specials")renderSpecials(app);
+  else if(state.view==="boards")renderBoards(app);
+  else if(state.view==="model")renderModel(app);
+  else if(state.view==="calc")renderCalc(app);
+  else renderGuide(app);
+}
+function focusables(){
+  return Array.prototype.slice.call(document.querySelectorAll(
+    "#tabs button, #app button, #app input, #app select"))
+    .filter(function(el){return el.offsetParent!==null&&!el.disabled;});
+}
+document.addEventListener("keydown",function(e){
+  var tag=(e.target&&e.target.tagName)||"";
+  var inField=tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
+  if(e.key==="Escape"||(e.key==="Backspace"&&!inField)){
+    e.preventDefault();
+    if(state.view==="calc")go("model");
+    else if(state.view==="model")go("home");
+    else if(state.view!=="home")go("home");
+    return;
+  }
+  if(inField&&e.target.type!=="range")return;
+  var dir=0;
+  if(e.key==="ArrowDown"||e.key==="ArrowRight")dir=1;
+  else if(e.key==="ArrowUp"||e.key==="ArrowLeft")dir=-1;
+  if(!dir)return;
+  e.preventDefault();
+  var els=focusables(); if(!els.length)return;
+  var i=els.indexOf(document.activeElement);
+  var next=i<0?els[0]:els[Math.min(els.length-1,Math.max(0,i+dir))];
+  next.focus();
+  next.scrollIntoView({block:"nearest"});
+});
+render();
+if(document.documentElement.dataset.hatchTarget==="display_glasses"){
+  var pf=document.querySelector('#app [data-my="26"]')||document.querySelector("#tabs button");
+  if(pf)pf.focus();
+}
+</script>
+</body>
+</html>
