@@ -78,7 +78,9 @@ h3{font-size:22px;margin:20px 0 8px}
 .chips button[aria-pressed="true"]{background:var(--ink);color:#000}
 .list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .row{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 14px;background:var(--panel)}
-.row>span:first-child{flex:1;min-width:0}
+.row>span:first-child:not(.boardrank){flex:1;min-width:0}
+.row>.boardrank+span{flex:1;min-width:0}
+.row>.boardrank{flex:none;width:40px}
 .row .code{font-size:24px;font-weight:800;min-width:0}
 .row .meta{display:block}
 .row .meta{color:var(--dim);font-size:15px}
@@ -88,8 +90,28 @@ h3{font-size:22px;margin:20px 0 8px}
 .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:800;
   font-size:13px;border-radius:6px;padding:2px 7px;vertical-align:middle;margin-left:8px}
 .badge.gold{background:var(--gold)}
-.star{flex:none;width:52px;padding:8px 0;font-size:24px;background:transparent;border-color:transparent;color:var(--faint)}
-.star.on{color:var(--gold)}
+button{touch-action:manipulation}
+.row{min-height:64px;scroll-margin-top:calc(var(--chips-h,64px) + 72px)}
+.chips button{min-height:48px}
+.classbar{position:sticky;top:0;z-index:30;background:rgba(0,0,0,.97);
+  padding:8px 4px;margin:10px -4px;border-bottom:1px solid var(--line)}
+.classbar .chips{margin:0}
+.section-head{position:sticky;top:var(--chips-h,64px);z-index:20;background:#000;
+  margin:20px 0 8px;padding:10px 2px;border-bottom:2px solid var(--accent);
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  font-size:24px;font-weight:800;scroll-margin-top:calc(var(--chips-h,64px) + 8px)}
+.section-head .cnt{color:var(--dim);font-size:15px;font-weight:700;white-space:nowrap}
+.section-head:focus-visible,[data-stop]:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+[data-stop]{scroll-margin-top:calc(var(--chips-h,64px) + 16px)}
+#progress{position:fixed;right:3px;top:8px;bottom:8px;width:5px;background:#26282c;
+  border-radius:99px;z-index:60;pointer-events:none}
+#progressThumb{position:absolute;left:0;width:100%;background:var(--accent);border-radius:99px;min-height:28px}
+#counter{position:fixed;right:14px;z-index:60;background:#1a1c1f;border:1px solid var(--line2);
+  color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;font-size:16px;
+  pointer-events:none;display:none;
+  bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 14px)}
+#counter.show{display:block}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important}}
 .hero24{border:2px solid var(--accent);border-radius:var(--radius);padding:18px;margin:14px 0;background:#04141a}
 .hero24 .label{color:var(--accent);font-weight:800;font-size:17px;letter-spacing:.08em}
 .hero24 .mfbig{font-size:clamp(44px,11vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
@@ -148,6 +170,29 @@ html[data-hatch-target="display_glasses"] body{font-size:21px}
 html[data-hatch-target="display_glasses"] .wrap{padding:10px 14px 8px}
 html[data-hatch-target="display_glasses"] button{min-height:56px}
 html[data-hatch-target="display_glasses"] :focus-visible{outline-width:5px}
+html[data-hatch-target="display_glasses"] .wrap{padding-top:8px}
+html[data-hatch-target="display_glasses"] .validity{padding-bottom:5px}
+html[data-hatch-target="display_glasses"] .validity .big{font-size:20px}
+html[data-hatch-target="display_glasses"] .validity .sub{font-size:15px}
+html[data-hatch-target="display_glasses"] .validity .dead{display:none}
+html[data-hatch-target="display_glasses"] nav.tabs{margin:7px 0}
+html[data-hatch-target="display_glasses"] nav.tabs button{min-height:48px;font-size:17px;padding:6px}
+html[data-hatch-target="display_glasses"] .seg button{min-height:48px;font-size:18px;padding:6px 10px}
+html[data-hatch-target="display_glasses"] .searchrow{margin:7px 0}
+html[data-hatch-target="display_glasses"] .searchrow input{font-size:20px;padding:8px 14px;min-height:48px}
+html[data-hatch-target="display_glasses"] .searchrow button{min-height:48px}
+html[data-hatch-target="display_glasses"] .chips{margin:6px 0;gap:6px}
+html[data-hatch-target="display_glasses"] .chips button{min-height:44px;padding:4px 10px;font-size:15px}
+html[data-hatch-target="display_glasses"] .classbar{padding:6px 4px;margin:6px -4px}
+html[data-hatch-target="display_glasses"] .listnote{margin:4px 0;font-size:15px}
+html[data-hatch-target="display_glasses"] .section-head{font-size:20px;padding:6px 2px;margin:12px 0 6px}
+html[data-hatch-target="display_glasses"] .row{min-height:68px}
+html[data-hatch-target="display_glasses"] .grid2{grid-template-columns:1fr}
+html[data-hatch-target="display_glasses"] .field input[type=number],
+html[data-hatch-target="display_glasses"] .field input[type=text]{min-height:56px}
+html[data-hatch-target="display_glasses"] .result{position:sticky;top:6px;z-index:25;
+  padding:12px 16px;margin:10px 0;background:#111214}
+html[data-hatch-target="display_glasses"] .result .monthly{font-size:56px}
 </style>
 </head>
 <body>
@@ -162,6 +207,8 @@ html[data-hatch-target="display_glasses"] :focus-visible{outline-width:5px}
   <footer>December 2026 programs · valid thru Jan 4, 2027 · Verify in MBFS/NetStar before quoting.
     <br>Source: MBUSA/MBFS Sales Program Guide v1.0 (Dec 1, 2026 – Jan 4, 2027). Dealer-confidential program data — for internal desk use.</footer>
 </div>
+<div id="progress" aria-hidden="true"><div id="progressThumb"></div></div>
+<div id="counter" aria-hidden="true"></div>
 <script>
 "use strict";
 /* Dataset: programs-compact.json "models" embedded verbatim (144 records).
@@ -244,7 +291,7 @@ function findModel(my,code){return MODELS.filter(function(m){return m.my===my&&m
 var state={
   view:"home", my:26, cls:"ALL", query:"", kb:false,
   model:null, miles:15000,
-  favs:{}, recent:[],
+  recent:[], returnTo:null, calcReturn:null,
   calc:null
 };
 var VIEWS=[["home","Models"],["specials","24M Specials"],["boards","Boards"],["guide","Guidelines"]];
@@ -257,74 +304,119 @@ function renderTabs(){
     b.onclick=function(){go(b.dataset.view);};
   });
 }
+function focusDescriptor(el){
+  if(!el||el===document.body)return null;
+  if(el.id)return "#"+el.id;
+  var attrs=["data-view","data-my","data-jump","data-k","data-mi","data-term","data-miles","data-tier","data-inc","data-incamt"];
+  for(var i=0;i<attrs.length;i++){
+    if(el.hasAttribute&&el.hasAttribute(attrs[i]))
+      return "["+attrs[i]+'="'+el.getAttribute(attrs[i])+'"]';
+  }
+  return null;
+}
 function go(view,model){
   if(model)state.model=model;
-  state.view=view; render();
+  state.view=view; render(true);
   window.scrollTo(0,0);
-  var f=$("#app button, #app input"); if(f&&document.documentElement.dataset.hatchTarget==="display_glasses")f.focus();
+  var f=$("#app button, #app input");
+  if(f&&document.documentElement.dataset.hatchTarget==="display_glasses")f.focus({preventScroll:true});
+  updateChrome();
 }
-function openModel(m){
+function openModel(m,el){
+  var sel=null;
+  if(el){
+    if(el.classList.contains("anchor"))sel='.anchor[data-open="'+key(m)+'"]';
+    else if(el.classList.contains("row"))sel='.row[data-open="'+key(m)+'"]';
+    else if(el.classList.contains("recent-chip"))sel='.recent-chip[data-open="'+key(m)+'"]';
+  }
+  state.returnTo={view:state.view,sel:sel,scrollY:window.scrollY,
+    my:state.my,cls:state.cls,query:state.query};
   state.model=m; state.miles=15000;
   state.recent=[key(m)].concat(state.recent.filter(function(k){return k!==key(m);})).slice(0,6);
   go("model");
 }
-function starBtn(m){
-  var on=!!state.favs[key(m)];
-  return '<button class="star'+(on?" on":"")+'" data-star="'+esc(key(m))+'" aria-label="Favorite '+esc(m.model)+'" aria-pressed="'+on+'">'+(on?"★":"☆")+'</button>';
+function backToList(){
+  var r=state.returnTo;
+  if(!r){go("home");return;}
+  state.my=r.my; state.cls=r.cls; state.query=r.query; state.view=r.view;
+  render(true);
+  var el=r.sel?document.querySelector("#app "+r.sel):null;
+  if(!el)el=$("#app button, #app input");
+  window.scrollTo(0,r.scrollY);
+  if(el){el.focus({preventScroll:true});updateCounterFor(el);}
+  window.scrollTo(0,r.scrollY);
+  updateChrome();
 }
-function wireStars(root){
-  Array.prototype.forEach.call(root.querySelectorAll("[data-star]"),function(b){
-    b.onclick=function(e){e.stopPropagation();
-      var k=b.dataset.star; state.favs[k]=!state.favs[k]; if(!state.favs[k])delete state.favs[k];
-      render();};
-  });
+function backToModel(){
+  var y=state.calcReturn?state.calcReturn.scrollY:0;
+  state.view="model"; render(true);
+  window.scrollTo(0,y);
+  var el=$("#toCalc"); if(el)el.focus({preventScroll:true});
+  window.scrollTo(0,y);
+  updateChrome();
 }
-function modelRow(m,right){
-  return '<div style="display:flex;gap:4px;align-items:stretch">'
-    +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+function modelRow(m,right,idx,total){
+  return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+idx+'" data-total="'+total
+    +'" data-clsname="'+esc(classOf(m))+'">'
     +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span>'
     +(m.mf24A1T2?'<span class="badge">24M SPECIAL</span>':'')
     +'<br><span class="meta">'+esc(classOf(m))+' · 24m residual '+m.residuals[0]+'% @15k'
     +(m.mibLease?' · MIB lease '+money(m.mibLease):'')+'</span></span>'
-    +'<span class="right">'+right+'</span></button>'+starBtn(m)+'</div>';
+    +'<span class="right">'+right+'</span></button>';
 }
 function wireRows(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-open]"),function(b){
-    b.onclick=function(){var p=b.dataset.open.split(":");openModel(findModel(+p[0],p[1]));};
+    b.onclick=function(){var p=b.dataset.open.split(":");openModel(findModel(+p[0],p[1]),b);};
   });
-  wireStars(root);
 }
 
 /* ---------- home ---------- */
+var CLASS_ORDER=["CLA","C","E","EQE","CLE","S","EQS","GT","SL","GLA","GLB","GLC","GLE","EQE-SUV","GLS","EQS-SUV","G"];
 function renderHome(app){
   var anchors=[["C300W",439],["GLC300W",449],["GLE350W",619],["GLS450W4",969]];
-  var classes=["ALL"];
+  var present=[];
   MODELS.filter(function(m){return m.my===state.my;}).forEach(function(m){
-    var c=classOf(m); if(classes.indexOf(c)<0)classes.push(c);});
+    var c=classOf(m); if(present.indexOf(c)<0)present.push(c);});
+  var classes=["ALL"].concat(CLASS_ORDER.filter(function(c){return present.indexOf(c)>=0;}));
   var q=state.query.trim().toUpperCase();
-  var ORDER=["CLA","C","E","EQE","CLE","S","EQS","GT","SL","GLA","GLB","GLC","GLE","EQE-SUV","GLS","EQS-SUV","G"];
-  var glasses=document.documentElement.dataset.hatchTarget==="display_glasses";
   var list=MODELS.filter(function(m){
-    return m.my===state.my&&(state.cls==="ALL"||classOf(m)===state.cls)
+    return m.my===state.my
       &&(!q||m.model.toUpperCase().indexOf(q)>=0||classOf(m).indexOf(q)>=0);
   }).sort(function(a,b){
-    var d=ORDER.indexOf(classOf(a))-ORDER.indexOf(classOf(b));
+    var d=CLASS_ORDER.indexOf(classOf(a))-CLASS_ORDER.indexOf(classOf(b));
     return d||a.model.localeCompare(b.model);});
-  var pickClass=glasses&&state.cls==="ALL"&&!q;
-  if(pickClass)list=[];
-  var favList=MODELS.filter(function(m){return state.favs[key(m)];});
+  var glasses=document.documentElement.dataset.hatchTarget==="display_glasses";
   var recentList=state.recent.map(function(k){var p=k.split(":");return findModel(+p[0],p[1]);}).filter(Boolean);
   var kbKeys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-".split("");
+  var total=list.length, idx=0, grouped="", lastCls=null;
+  list.forEach(function(m){
+    idx++;
+    var c=classOf(m);
+    if(c!==lastCls){
+      if(lastCls!==null)grouped+='</div></section>';
+      var cnt=list.filter(function(x){return classOf(x)===c;}).length;
+      grouped+='<section class="classgroup"><div class="section-head" tabindex="-1" data-section="'+esc(c)+'" data-idx="'+idx
+        +'" data-total="'+total+'" data-clsname="'+esc(c)+'"><span>'+esc(c)+' Class</span>'
+        +'<span class="cnt">'+cnt+' model'+(cnt===1?"":"s")+' · '+idx+' of '+total+'</span></div>'
+        +'<div class="list">';
+      lastCls=c;
+    }
+    var mf=m.mf24A1T2||m.mfA1T2;
+    var pay=m.pmt24?money(m.pmt24)+" / 24m":(m.tier1Pmt?money(m.tier1Pmt)+" / "+m.tier1Term+"m Tier I":"—");
+    grouped+=modelRow(m,'<span class="mf num">'+mfDisp(mf)+'</span><br><span class="pay">'+pay+'</span>',idx,total);
+  });
+  if(lastCls!==null)grouped+='</div></section>';
   app.innerHTML=
     '<div class="seg" role="group" aria-label="Model year">'
     +[26,27].map(function(y){return '<button data-my="'+y+'" aria-pressed="'+(state.my===y)+'">MY'+y+(y===26?" · 24M specials":"")+'</button>';}).join("")
     +'</div>'
-    +'<div class="anchors">'+anchors.map(function(a){
-        var m=findModel(26,a[0]);
-        return '<button class="anchor" data-open="26:'+a[0]+'"><span class="p num">$'+a[1]+'</span>'
-          +'<div class="m">MY26 '+a[0]+'</div><div class="t">24 mo featured · MF '+(m?mfDisp(m.mf24A1T2):"—")+' A1–T2</div></button>';
-      }).join("")+'</div>'
-    +'<button class="cta" id="goSpecials">24-Month Specials board →</button>'
+    +(glasses?""
+      :'<div class="anchors">'+anchors.map(function(a){
+          var m=findModel(26,a[0]);
+          return '<button class="anchor" data-open="26:'+a[0]+'"><span class="p num">$'+a[1]+'</span>'
+            +'<div class="m">MY26 '+a[0]+'</div><div class="t">24 mo featured · MF '+(m?mfDisp(m.mf24A1T2):"—")+' A1–T2</div></button>';
+        }).join("")+'</div>'
+      +'<button class="cta" id="goSpecials">24-Month Specials board →</button>')
     +'<div class="searchrow"><input id="q" type="text" inputmode="search" autocomplete="off" '
     +'placeholder="Search model code — GLC, E53, GLE…" value="'+esc(state.query)+'" aria-label="Search model code">'
     +'<button id="kbToggle" aria-pressed="'+state.kb+'">Keyboard</button></div>'
@@ -332,36 +424,33 @@ function renderHome(app){
     +kbKeys.map(function(k){return '<button data-k="'+k+'">'+k+'</button>';}).join("")
     +'<button class="wide" data-k="BACK">⌫ Delete</button><button class="wide" data-k="CLEAR">Clear</button>'
     +'</div>'
-    +(favList.length?'<h3>★ Favorites</h3><div class="list">'+favList.map(function(m){
-        return modelRow(m,'<span class="mf num">'+mfDisp(m.mf24A1T2||m.mfA1T2)+'</span><br><span class="pay">'+(m.pmt24?money(m.pmt24)+"/24m":"MF A1–T2")+'</span>');}).join("")+'</div>':"")
-    +(recentList.length&&!q?'<h3>Recently viewed</h3><div class="chips">'+recentList.map(function(m){
-        return '<button data-open="'+esc(key(m))+'">MY'+m.my+' '+esc(m.model)+'</button>';}).join("")+'</div>':"")
-    +'<div class="chips">'+classes.map(function(c){
-        return '<button data-cls="'+c+'" aria-pressed="'+(state.cls===c)+'">'+c+'</button>';}).join("")+'</div>'
-    +(pickClass?'<p class="note">Pick a class above — or search a model code — to see models.</p>'
-      :'<p class="note">'+list.length+' MY'+state.my+' models. Money factor shown is the 24-month special where one exists, otherwise the 24–51m buy rate (A1–T2).</p>')
-    +'<div class="list">'+list.map(function(m){
-        var mf=m.mf24A1T2||m.mfA1T2;
-        var pay=m.pmt24?money(m.pmt24)+" / 24m":(m.tier1Pmt?money(m.tier1Pmt)+" / "+m.tier1Term+"m Tier I":"—");
-        return modelRow(m,'<span class="mf num">'+mfDisp(mf)+'</span><br><span class="pay">'+pay+'</span>');
-      }).join("")+'</div>'
-    +(list.length||pickClass?"":'<p class="note">No models match. Clear the search or pick another class.</p>');
+    +(recentList.length&&!q?'<div class="chips" aria-label="Recently viewed"><span class="note" style="align-self:center;font-weight:700">Recent:</span>'
+      +recentList.map(function(m){
+        return '<button class="recent-chip" data-open="'+esc(key(m))+'">MY'+m.my+' '+esc(m.model)+'</button>';}).join("")+'</div>':"")
+    +'<div class="classbar" id="classbar"><div class="chips" role="group" aria-label="Jump to class">'
+    +classes.map(function(c){
+        return '<button data-jump="'+c+'" aria-pressed="'+(state.cls===c)+'">'+c+'</button>';}).join("")
+    +'</div></div>'
+    +(total?'<p class="note listnote">'+total+' MY'+state.my+' models · ↑↓ move · ←→ jump class'
+        +(glasses?'':' · MF is the 24-month special where one exists, otherwise the 24–51m buy rate (A1–T2)')+'.</p>'
+      :'<p class="note listnote">No models match. Clear the search to see all MY'+state.my+' models.</p>')
+    +grouped;
   Array.prototype.forEach.call(app.querySelectorAll("[data-my]"),function(b){
-    b.onclick=function(){state.my=+b.dataset.my;state.cls="ALL";render();};});
-  Array.prototype.forEach.call(app.querySelectorAll("[data-cls]"),function(b){
-    b.onclick=function(){state.cls=b.dataset.cls;render();};});
-  $("#goSpecials").onclick=function(){go("specials");};
+    b.onclick=function(){state.my=+b.dataset.my;state.cls="ALL";render();window.scrollTo(0,0);};});
+  Array.prototype.forEach.call(app.querySelectorAll("[data-jump]"),function(b){
+    b.onclick=function(){jumpToClass(b.dataset.jump);};});
+  var gs=$("#goSpecials"); if(gs)gs.onclick=function(){go("specials");};
   var qEl=$("#q");
-  qEl.oninput=function(){state.query=qEl.value;
-    var pos=qEl.selectionStart; render();
-    var nq=$("#q"); nq.focus(); try{nq.setSelectionRange(pos,pos);}catch(e){}};
+  qEl.oninput=function(){state.query=qEl.value;state.cls="ALL";
+    var pos=qEl.selectionStart; render(true);
+    var nq=$("#q"); nq.focus({preventScroll:true}); try{nq.setSelectionRange(pos,pos);}catch(e){}};
   $("#kbToggle").onclick=function(){state.kb=!state.kb;render();};
   Array.prototype.forEach.call(app.querySelectorAll("[data-k]"),function(b){
     b.onclick=function(){var k=b.dataset.k;
       if(k==="BACK")state.query=state.query.slice(0,-1);
       else if(k==="CLEAR")state.query="";
       else state.query+=k;
-      render();};});
+      state.cls="ALL"; render();};});
   wireRows(app);
 }
 
@@ -372,18 +461,19 @@ function specialsList(){
 }
 function renderSpecials(app){
   var list=specialsList();
-  app.innerHTML='<h2>24-Month Lease Specials</h2>'
+  app.innerHTML='<h2 tabindex="0" data-stop>24-Month Lease Specials</h2>'
     +'<p class="note">'+list.length+' MY26 models with a special 24-month money factor, sorted by featured 24m payment. '
     +'Same incentives as other terms — cash programs and LAP included. Max lease participation 0.00060. '
-    +'Where a special 24m MF exists, the 24–51m MF may not be used for the 24-month term.</p>'
+    +'Where a special 24m MF exists, the 24–51m MF may not be used for the 24-month term. '
+    +'↑↓ move one · ←→ jump a page.</p>'
     +'<div class="list">'+list.map(function(m,i){
-      return '<div style="display:flex;gap:4px;align-items:stretch"><span class="boardrank">'+(i+1)+'</span>'
-        +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+      return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+(i+1)+'" data-total="'+list.length
+        +'" data-clsname="'+esc(classOf(m))+'"><span class="boardrank">'+(i+1)+'</span>'
         +'<span><span class="code">'+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))
         +' · MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2 / '+mfDisp(m.mf24T3T4)+' T3–T4'
         +' · residual '+m.residuals[0]+'% @15k'+(m.mibLease?' · MIB '+money(m.mibLease):'')+'</span></span>'
         +'<span class="right"><span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">/ 24m · Δ36 '+esc(m.delta36||"—")+'</span></span>'
-        +'</button>'+starBtn(m)+'</div>';
+        +'</button>';
     }).join("")+'</div>';
   wireRows(app);
 }
@@ -391,19 +481,19 @@ function renderSpecials(app){
 /* ---------- boards ---------- */
 function renderBoards(app){
   function board(title,note,list,rightFn){
-    return '<h3>'+title+'</h3><p class="note">'+note+'</p><div class="list">'
+    return '<h3 tabindex="0" data-stop>'+title+'</h3><p class="note">'+note+'</p><div class="list">'
       +list.map(function(m,i){
-        return '<div style="display:flex;gap:4px;align-items:stretch"><span class="boardrank">'+(i+1)+'</span>'
-          +'<button class="row" data-open="'+esc(key(m))+'" style="flex:1">'
+        return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+(i+1)+'" data-total="'+list.length
+          +'" data-clsname="'+esc(classOf(m))+'"><span class="boardrank">'+(i+1)+'</span>'
           +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))+'</span></span>'
-          +'<span class="right">'+rightFn(m)+'</span></button>'+starBtn(m)+'</div>';
+          +'<span class="right">'+rightFn(m)+'</span></button>';
       }).join("")+'</div>';
   }
   var lowPmt=specialsList().slice(0,10);
   var hiRes=MODELS.slice().sort(function(a,b){return b.residuals[0]-a.residuals[0];}).slice(0,10);
   var bigMib=MODELS.filter(function(m){return m.mibLease;})
     .sort(function(a,b){return b.mibLease-a.mibLease;}).slice(0,10);
-  app.innerHTML='<h2>Quick Boards</h2>'
+  app.innerHTML='<h2 tabindex="0" data-stop>Quick Boards</h2>'
     +board("Lowest 24m payments","Featured 24-month special payment, MY26.",lowPmt,function(m){
       return '<span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">MF '+mfDisp(m.mf24A1T2)+' · Δ36 '+esc(m.delta36||"—")+'</span>';})
     +board("Highest 24m residuals","Residual % at 24 months, 15,000 mi/yr base. Add +3% at 10k/yr, +4% at 7.5k/yr.",hiRes,function(m){
@@ -444,12 +534,12 @@ function renderModel(app){
       +'<td class="hl num">'+(m.residuals[i]+adj)+'%</td></tr>';
   }).join("");
   app.innerHTML=
-    '<button class="backbtn" id="back">← All models</button>'
-    +'<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:8px 0">MY'+m.my+' '+esc(m.model)
-    +' <span class="note" style="font-size:20px">'+esc(classOf(m))+'</span></h2>'+starBtn(m)+'</div>'
-    +'<div class="hero24">'+hero+'</div>'
+    '<button class="backbtn" id="back">← Back'+(state.returnTo&&state.returnTo.view==="specials"?" to 24M Specials":state.returnTo&&state.returnTo.view==="boards"?" to Boards":" to models")+'</button>'
+    +'<h2 style="margin:8px 0">MY'+m.my+' '+esc(m.model)
+    +' <span class="note" style="font-size:20px">'+esc(classOf(m))+'</span></h2>'
+    +'<div class="hero24" tabindex="0" data-stop>'+hero+'</div>'
     +'<button class="cta" id="toCalc">Lease calculator — 24 vs 36 →</button>'
-    +'<h3>Residuals by term</h3>'
+    +'<h3 tabindex="0" data-stop>Residuals by term</h3>'
     +'<div class="seg" role="group" aria-label="Miles per year">'
     +MILES.map(function(mi){return '<button data-mi="'+mi+'" aria-pressed="'+(state.miles===mi)+'">'+(mi/1000)+'k/yr</button>';}).join("")
     +'</div>'
@@ -457,7 +547,7 @@ function renderModel(app){
     +'<tbody>'+resRows+'</tbody></table>'
     +'<p class="small">Base residuals at 15,000 mi/yr. 7.5k +4% · 10k +3% · 12k +2% · 20k −5% (24–48m). '
     +'MSRP ≥ MRM: −3%. Extra miles $0.20/mi purchased, $0.25/mi excess (Exclusive $1/$1).</p>'
-    +'<h3>Incentives stack</h3>'
+    +'<h3 tabindex="0" data-stop>Incentives stack</h3>'
     +kv("MIB — MBFS lease",money(m.mibLease),"good")
     +kv("MIB — MBFS finance",money(m.mibFinance))
     +kv("MIB — non-MBFS",money(m.mibNon))
@@ -470,7 +560,7 @@ function renderModel(app){
     +kv("CSIP",money(m.csip))
     +kv("LAP (Loyalty Accelerator)",m.lap?esc(m.lap)+" payments":"—")
     +'<p class="small">CSIP does not stack with MIB/fleet per the compatibility matrix. MIB stacks with the special lease rate, LAP and single-pay.</p>'
-    +'<h3>Featured payments &amp; rates</h3>'
+    +'<h3 tabindex="0" data-stop>Featured payments &amp; rates</h3>'
     +kv("Tier I featured",m.tier1Pmt?money(m.tier1Pmt)+" / "+m.tier1Term+" mos":"—")
     +kv("Tier III featured",m.tier3Pmt?money(m.tier3Pmt)+" / "+m.tier3Term+" mos":"—")
     +kv("Tier III ex-CVP max pmt adjustment",esc(m.exCvpAdj||"—"))
@@ -478,11 +568,10 @@ function renderModel(app){
     +kv("Money factor 24–51m · T3–T4",mfDisp(m.mfT3T4))
     +kv("APR special",aprText(m))
     +kv("Support ends",esc(m.supportEnds||"—"));
-  $("#back").onclick=function(){go("home");};
-  $("#toCalc").onclick=function(){initCalc(m);go("calc");};
+  $("#back").onclick=function(){backToList();};
+  $("#toCalc").onclick=function(){state.calcReturn={scrollY:window.scrollY};initCalc(m);go("calc");};
   Array.prototype.forEach.call(app.querySelectorAll("[data-mi]"),function(b){
     b.onclick=function(){state.miles=+b.dataset.mi;render();};});
-  wireStars(app);
 }
 
 /* ---------- calculator ---------- */
@@ -591,12 +680,20 @@ function renderCalc(app){
     var d=r36.totalMo-r24.totalMo;
     saveLine='<div class="savings">'+(d>0?"24m is "+money(d)+"/mo less than 36m":d<0?"36m is "+money(-d)+"/mo less than 24m":"24m and 36m payments are equal")+'</div>';
   }
+  var resultHtml='<div class="result" tabindex="0" data-stop><div class="note" style="font-weight:800;letter-spacing:.06em">'
+    +(c.singlePay?"SINGLE PAYMENT":"MONTHLY PAYMENT")+' · '+c.term+' MO · '+(c.miles/1000)+'K/YR</div>'
+    +'<div class="monthly num">'+(r.msrp<=0?"—":(c.singlePay?money(r.due):(r.totalMo==null?"—":money(r.totalMo))))+'</div>'
+    +(r.msrp<=0?'<p class="note">Enter the MSRP below — the payment updates as you adjust the deal.</p>'
+      :r.totalMo==null?'<p class="note">Standard money factor — enter the contract MF in the override field to price this lease. Standard buy rates: A1 0.00330 · T1 0.00365 · T2 0.00410 · T3 0.00530 · T4 0.00665.</p>'
+      :'<p class="note">Base '+money2(r.basePmt)+' + tax '+money2(r.taxMo)+' · MF <span class="num">'+r.mf.toFixed(5)+'</span> ≈ '+(r.mf*2400).toFixed(2)+'% APR equiv.</p>')
+    +'</div>';
   app.innerHTML=
     '<button class="backbtn" id="back">← MY'+m.my+' '+esc(m.model)+' program card</button>'
     +'<h2 style="margin:8px 0">Lease Calculator</h2>'
     +'<p class="note">MY'+m.my+' '+esc(m.model)+' ('+esc(classOf(m))+')'
     +(m.mf24A1T2?' · 24m special MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2':' · no 24m special')
     +' · 24–51m MF <span class="num">'+mfDisp(m.mfA1T2)+'</span> A1–T2</p>'
+    +resultHtml
     +'<div class="grid2">'
     +numField("msrp","MSRP $",c.msrp)
     +numField("discount","Dealer discount $",c.discount)
@@ -606,7 +703,7 @@ function renderCalc(app){
     +'<div class="field"><label>Term (months)</label>'+segBtns("term",TERMS,c.term,function(v){return v;})+'</div>'
     +'<div class="field"><label>Miles / year</label>'+segBtns("miles",MILES,c.miles,function(v){return (v/1000)+"k";})+'</div>'
     +'<div class="field"><label>Credit tier</label>'+segBtns("tier",["A1T2","T3T4"],c.tier,function(v){return v==="A1T2"?"A1 – T2":"T3 – T4";})+'</div>'
-    +'<h3>Incentives (cap-cost reductions)</h3>'+incRows
+    +'<h3 tabindex="0" data-stop>Incentives (cap-cost reductions)</h3>'+incRows
     +(csipConflict?'<div class="warnbox">Compatibility warning: CSIP does not stack with MIB / fleet per the program matrix. Verify before quoting.</div>':"")
     +'<div class="grid2">'
     +numField("acq","Acquisition fee $",c.acq)
@@ -629,16 +726,10 @@ function renderCalc(app){
     +'<input type="range" id="mkRange" min="0" max="'+cap+'" step="0.00001" value="'+Math.min(parseFloat(c.markup)||0,cap)+'" aria-label="MF markup slider">'
     +(overCap?'<div class="warnbox">Markup exceeds the '+cap.toFixed(5)+' participation cap for this program.</div>':"")
     +'</div>'
-    +'<div class="result"><div class="note" style="font-weight:800;letter-spacing:.06em">'
-    +(c.singlePay?"SINGLE PAYMENT":"MONTHLY PAYMENT")+' · '+c.term+' MO · '+(c.miles/1000)+'K/YR</div>'
-    +'<div class="monthly num">'+(c.singlePay?money(r.due):(r.totalMo==null?"—":money(r.totalMo)))+'</div>'
-    +(r.totalMo==null?'<p class="note">Standard money factor — enter the contract MF in the override field to price this lease. Standard buy rates: A1 0.00330 · T1 0.00365 · T2 0.00410 · T3 0.00530 · T4 0.00665.</p>'
-      :'<p class="note">Base '+money2(r.basePmt)+' + tax '+money2(r.taxMo)+' · MF <span class="num">'+r.mf.toFixed(5)+'</span> ≈ '+(r.mf*2400).toFixed(2)+'% APR equiv.</p>')
-    +'</div>'
-    +'<h3>24 vs 36 — same car, same deal</h3>'
+    +'<h3 tabindex="0" data-stop>24 vs 36 — same car, same deal</h3>'
     +'<div class="vs">'+vsCol(r24,"24 MONTHS"+(m.mf24A1T2?" · SPECIAL MF":""))+vsCol(r36,"36 MONTHS")+'</div>'
     +saveLine
-    +'<h3>Deal breakdown ('+c.term+' mo)</h3>'
+    +'<h3 tabindex="0" data-stop>Deal breakdown ('+c.term+' mo)</h3>'
     +kv("MSRP",money(r.msrp))
     +kv("Dealer discount","−"+money(r.disc))
     +kv("Incentives applied","−"+money(r.incTotal),"good")
@@ -652,7 +743,7 @@ function renderCalc(app){
     +kv("Contract MF",r.mf==null?"—":r.mf.toFixed(5)+"  (≈ "+(r.mf*2400).toFixed(2)+"% APR)")
     +kv("Base payment",r.basePmt==null?"—":money2(r.basePmt))
     +kv("Monthly tax",r.taxMo==null?"—":money2(r.taxMo))
-    +'<h3>Due at signing</h3>'
+    +'<h3 tabindex="0" data-stop>Due at signing</h3>'
     +(c.singlePay
       ?kv("Single payment (all "+c.term+" mos, incl. tax)",money(r.totalPayments))
       :kv("First monthly payment",money(r.totalMo))+kv("Down payment",money(r.down)))
@@ -665,7 +756,7 @@ function renderCalc(app){
     +'<p class="small">Estimate only. CA-style tax: monthly tax on the payment, upfront tax on cap reduction, incentives and upfront fees. '
     +'Confirm tax treatment, fees, MRM and program compatibility in MBFS/NetStar before quoting.</p>';
   /* wiring */
-  $("#back").onclick=function(){go("model");};
+  $("#back").onclick=function(){backToModel();};
   ["msrp","discount","discountPct","down","acq","doc","taxRate","mfOverride"].forEach(function(id){
     var el=$("#"+id); if(!el)return;
     el.oninput=function(){c[id]=el.value;renderCalcKeepFocus(id);};
@@ -693,51 +784,53 @@ function renderCalc(app){
 }
 function renderCalcKeepFocus(id,incKey){
   var app=$("#app"); renderCalc(app);
+  var y=window.scrollY;
   var el=id?$("#"+id):app.querySelector('[data-incamt="'+incKey+'"]');
-  if(el){el.focus();try{var v=el.value;el.setSelectionRange(v.length,v.length);}catch(e){}}
+  if(el){el.focus({preventScroll:true});try{var v=el.value;el.setSelectionRange(v.length,v.length);}catch(e){}}
+  window.scrollTo(0,y); updateChrome();
 }
 
 /* ---------- guidelines ---------- */
 function renderGuide(app){
-  app.innerHTML='<div class="guide"><h2>Program Guidelines</h2>'
-  +'<h3>Validity &amp; deadlines</h3><ul>'
+  app.innerHTML='<div class="guide"><h2 tabindex="0" data-stop>Program Guidelines</h2>'
+  +'<h3 tabindex="0" data-stop>Validity &amp; deadlines</h3><ul>'
   +'<li>Programs valid <b>Dec 1, 2026 – Jan 4, 2027</b> (Guide v1.0).</li>'
   +'<li>Credit applications submitted by <b>Jan 4, 2027</b>; contracts dated on/before <b>Jan 4, 2027</b> and received by MBFS for booking no later than <b>Jan 11, 2027</b>.</li>'
   +'<li>Support end dates are subject to change — check the model card.</li></ul>'
-  +'<h3>24-month special</h3><ul>'
+  +'<h3 tabindex="0" data-stop>24-month special</h3><ul>'
   +'<li>Special 24m money factors on 32 MY26 models (see the 24M Specials board).</li>'
   +'<li>24-month offers are eligible for the <b>same incentives as other terms</b>, including cash programs and LAP.</li>'
   +'<li>Where a special 24m MF exists, the 24–51m MF <b>may not</b> be used for the 24-month term.</li>'
   +'<li>Max lease participation on the special rate: <b>0.00060</b> (A1–T4).</li></ul>'
-  +'<h3>Money factors &amp; participation caps</h3><ul>'
+  +'<h3 tabindex="0" data-stop>Money factors &amp; participation caps</h3><ul>'
   +'<li>Special lease rate: max markup <b>0.00060</b>. Standard lease rate: max <b>0.00100</b> (0.00080 for T4).</li>'
   +'<li>Standard buy rates (MY26–27, 24–60m): A1 0.00330 · T1 0.00365 · T2 0.00410 · T3 0.00530 · T4 0.00665.</li>'
   +'<li>“Std” on a model card means no special MF — standard rate applies.</li></ul>'
-  +'<h3>Residuals &amp; mileage</h3><ul>'
+  +'<h3 tabindex="0" data-stop>Residuals &amp; mileage</h3><ul>'
   +'<li>Published residuals are at <b>15,000 mi/yr</b>. Adjust: 7,500/yr <b>+4%</b> (24–60m) · 10,000/yr <b>+3%</b> · 12,000/yr <b>+2%</b> · 20,000/yr <b>−5%</b> (24–48m).</li>'
   +'<li>MSRP ≥ MRM: <b>−3%</b> residual (all terms).</li>'
   +'<li>Extra miles purchasable at $0.20/mi; excess billed $0.25/mi. Exclusive models: $1 / $1.</li>'
   +'<li>ex-CVP/Brass Hat/Demo under 2,000 mi: new residuals; 2,000–10,000 mi: new residuals with mileage adjustment; over 10,000 mi: not eligible for leasing.</li></ul>'
-  +'<h3>Single-pay &amp; MSDs</h3><ul>'
+  +'<h3 tabindex="0" data-stop>Single-pay &amp; MSDs</h3><ul>'
   +'<li>Single-pay: MF reduction <b>0.00060</b>, minimum net rate <b>0.00001</b>, terms 24–60m, new MY26–27.</li>'
   +'<li>Single-pay may not combine with MSDs or capitalized cost reductions.</li>'
   +'<li>MSDs reduce the MF per deposit (calculator default −0.00007 each, up to 10) and are refundable.</li></ul>'
-  +'<h3>Incentives</h3><ul>'
+  +'<h3 tabindex="0" data-stop>Incentives</h3><ul>'
   +'<li><b>MIB</b> (Mercedes Incentive Bonus): select the Sales Program dropdown on the DDR screen by sale type. Walkaway Balloon uses MIB MBFS Lease; non-walkaway uses MIB MBFS Finance.</li>'
   +'<li><b>Q4 4th &amp; Goal Cash:</b> $1,000 MY26 E-Sedan/CLE/GLS/EQE/EQS · $500 MY27 C/E-Sedan/CLA/CLE/GLC · $750 MY26 C/GLA/GLB.</li>'
   +'<li>Compatibility highlights: MIB stacks with the special lease rate, LAP and single-pay. <b>CSIP does not stack with MIB/fleet</b> per the matrix — verify the full matrix before quoting.</li>'
   +'<li>DEAP excludes dealer contribution. Fleet = Star Access (PEP enhancement published separately).</li></ul>'
-  +'<h3>LAP — Loyalty Accelerator</h3><ul>'
+  +'<h3 tabindex="0" data-stop>LAP — Loyalty Accelerator</h3><ul>'
   +'<li><b>3-payment credit:</b> maturing from any eligible MBFS First Class Lease / Walkaway Balloon into any new MY26/MY27 (incl. G580W4E; excl. G550W4, G63W4, vans).</li>'
   +'<li><b>6-payment credit:</b> maturing from GLE/ML, GLS/GL or S-Class into any new MY26 (same exclusions).</li>'
   +'<li>Original lease 18+ month term (MY26 S-Class 13+); new contract 18+ months. Certificate date must equal contract date; VIN must match the certificate. Contracts/certificates to the MBFS Business Center within 8 days after program month-end. Not in Puerto Rico.</li></ul>'
-  +'<h3>APR specials (A1–T2)</h3><ul>'
+  +'<h3 tabindex="0" data-stop>APR specials (A1–T2)</h3><ul>'
   +'<li>MY26 all models excl. GLB/G: <b>1.99%</b> (24m) · <b>2.99%</b> (25–60m) · <b>4.99%</b> (61–72m).</li>'
   +'<li>GLB: <b>0.90%</b> (24–60m) · <b>2.99%</b> (61–72m).</li>'
   +'<li>MY27 GLC SUV/E/CLE/CLA/C/EQE/EQS: <b>3.99%</b> (24–60m) · <b>5.99%</b> (61–72m).</li>'
   +'<li>MY27 GLS/GLE SUV: <b>4.99%</b> (24–60m) · <b>6.99%</b> (61–72m).</li>'
   +'<li>No dealer reserve on advertised special retail rates; up to 1.50% on non-advertised.</li></ul>'
-  +'<h3>Program codes</h3><ul>'
+  +'<h3 tabindex="0" data-stop>Program codes</h3><ul>'
   +'<li><b>P91</b> standard new lease · <b>P95</b> special lease · <b>P93</b> standard single-pay · <b>P98</b> special single-pay</li>'
   +'<li><b>Q03</b> special retail · <b>Q01</b> standard retail · <b>Q06/Q07</b> CPO · <b>Q09</b> non-walkaway balloon · <b>Q12</b> IL walkaway balloon</li>'
   +'<li>Use correct ex-CVP vs CPO codes to prevent chargebacks.</li></ul>'
@@ -745,8 +838,10 @@ function renderGuide(app){
   +'</div>';
 }
 
-/* ---------- render + D-pad ---------- */
-function render(){
+/* ---------- render + D-pad + scroll chrome ---------- */
+function render(suppressPreserve){
+  var sel=suppressPreserve?null:focusDescriptor(document.activeElement);
+  var y=window.scrollY;
   renderTabs();
   var app=$("#app");
   if(state.view==="home")renderHome(app);
@@ -755,39 +850,249 @@ function render(){
   else if(state.view==="model")renderModel(app);
   else if(state.view==="calc")renderCalc(app);
   else renderGuide(app);
+  measureClassbar();
+  if(sel){
+    var el=document.querySelector(sel);
+    if(el){el.focus({preventScroll:true});window.scrollTo(0,y);updateCounterFor(el);}
+  }
+  updateChrome();
 }
+function scrollBehavior(){
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+}
+function measureClassbar(){
+  var bar=$("#classbar");
+  var h=bar?bar.offsetHeight:8;
+  document.documentElement.style.setProperty("--chips-h",h+"px");
+}
+function isListView(){
+  return state.view==="home"||state.view==="specials"||state.view==="boards";
+}
+function setCounter(text){
+  var c=$("#counter"); if(!c)return;
+  if(text){c.textContent=text;c.classList.add("show");}
+  else c.classList.remove("show");
+}
+function updateCounterFor(el){
+  if(!el||!el.dataset||!el.dataset.idx)return;
+  var label=el.dataset.clsname?el.dataset.clsname+" · ":"";
+  setCounter(label+el.dataset.idx+" of "+el.dataset.total);
+  if(state.view==="home"&&el.dataset.clsname)updateChipActive(el.dataset.clsname);
+}
+function updateChipActive(c){
+  state.cls=c;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-jump]"),function(b){
+    b.setAttribute("aria-pressed",String(b.dataset.jump===c));});
+}
+function updateProgress(){
+  var thumb=$("#progressThumb"); if(!thumb)return;
+  var doc=document.documentElement;
+  var max=doc.scrollHeight-window.innerHeight;
+  var frac=max>0?Math.min(1,Math.max(0,window.scrollY/max)):0;
+  var h=max>0?Math.max(6,window.innerHeight/doc.scrollHeight*100):100;
+  thumb.style.height=h+"%";
+  thumb.style.top=(frac*(100-h))+"%";
+}
+function updateChrome(){
+  updateProgress();
+  if(!isListView()){setCounter(null);return;}
+  var active=document.activeElement;
+  if(active&&active.dataset&&active.dataset.idx){updateCounterFor(active);return;}
+  /* stay out of the way until the list itself is on screen */
+  var bar=$("#classbar");
+  var listTop=bar?bar.getBoundingClientRect().top+window.scrollY:160;
+  if(window.scrollY<listTop-80){
+    setCounter(null);
+    if(state.view==="home"&&window.scrollY<10)updateChipActive("ALL");
+    return;
+  }
+  /* touch / wheel position: item nearest the middle of the screen */
+  var items=document.querySelectorAll("#app [data-idx]");
+  if(!items.length){setCounter(null);return;}
+  var mid=window.innerHeight/2,best=null,bestD=1e9;
+  Array.prototype.forEach.call(items,function(el){
+    var r=el.getBoundingClientRect();
+    var d=Math.abs((r.top+r.bottom)/2-mid);
+    if(d<bestD){bestD=d;best=el;}
+  });
+  if(best)updateCounterFor(best);
+}
+var chromeQueued=false;
+window.addEventListener("scroll",function(){
+  if(chromeQueued)return; chromeQueued=true;
+  requestAnimationFrame(function(){chromeQueued=false;updateChrome();});
+},{passive:true});
+window.addEventListener("resize",function(){measureClassbar();updateChrome();});
+document.addEventListener("focusin",function(e){updateCounterFor(e.target);});
+
 function focusables(){
   return Array.prototype.slice.call(document.querySelectorAll(
-    "#tabs button, #app button, #app input, #app select"))
+    "#tabs button, #app button, #app input, #app select, #app [data-stop], #app [data-section]"))
     .filter(function(el){return el.offsetParent!==null&&!el.disabled;});
+}
+function focusEl(el,behavior){
+  if(!el)return;
+  el.focus({preventScroll:true});
+  el.scrollIntoView({block:"center",behavior:behavior||scrollBehavior()});
+  updateCounterFor(el);
+}
+function focusSection(head,behavior){
+  if(!head)return;
+  head.focus({preventScroll:true});
+  var far=Math.abs(head.getBoundingClientRect().top)>window.innerHeight*1.5;
+  head.scrollIntoView({block:"start",behavior:far?"auto":(behavior||scrollBehavior())});
+  updateCounterFor(head);
+}
+function jumpToClass(c){
+  if(c==="ALL"){
+    updateChipActive("ALL");
+    window.scrollTo({top:0,behavior:window.scrollY>window.innerHeight*1.5?"auto":scrollBehavior()});
+    var chip=document.querySelector('[data-jump="ALL"]');
+    if(chip)chip.focus({preventScroll:true});
+    return;
+  }
+  var head=document.querySelector('[data-section="'+c+'"]');
+  if(head)focusSection(head);
+}
+function spatialNext(active,dir,behavior){
+  /* fast paths: search/recent drop straight into the list; a chip drops into its class */
+  if(active&&dir>0&&((active.id==="q"&&!state.kb)||active.classList.contains("recent-chip"))){
+    var head=document.querySelector("[data-section]");
+    if(head){focusSection(head,behavior);return;}
+  }
+  if(active&&active.hasAttribute&&active.hasAttribute("data-jump")){
+    if(dir>0){
+      if(active.dataset.jump==="ALL"){
+        var first=document.querySelector("[data-section]");
+        if(first){focusSection(first,behavior);return;}
+      }else{jumpToClass(active.dataset.jump);return;}
+    }else{
+      var q=$("#q"); if(q){focusEl(q,behavior);return;}
+    }
+  }
+  /* in a list, move in DOM order — sticky headers make geometry unreliable mid-scroll */
+  if(active&&active.closest&&(active.closest(".list")||active.hasAttribute("data-section"))){
+    var seq=focusables().filter(function(el){
+      return el.closest(".list")||el.hasAttribute("data-section")||el.hasAttribute("data-stop");});
+    var i=seq.indexOf(active), j=i+dir;
+    if(i>=0&&j>=0&&j<seq.length){
+      var t=seq[j];
+      if(t.hasAttribute("data-section"))focusSection(t,behavior);
+      else focusEl(t,behavior);
+      return;
+    }
+    if(dir>0){window.scrollBy({top:window.innerHeight*0.8,behavior:behavior});return;}
+    /* Up from the first header falls through to the controls above */
+  }
+  var els=focusables();
+  if(!active||els.indexOf(active)<0){
+    var first=document.querySelector("#app .row")||els[0];
+    focusEl(first,behavior); return;
+  }
+  var r=active.getBoundingClientRect();
+  var cx=(r.left+r.right)/2, cy=(r.top+r.bottom)/2;
+  var best=null,bestScore=1e18;
+  els.forEach(function(el){
+    if(el===active)return;
+    var q=el.getBoundingClientRect();
+    var qx=(q.left+q.right)/2, qy=(q.top+q.bottom)/2;
+    var dy=(qy-cy)*dir;
+    if(dy<8)return;
+    var score=dy+Math.abs(qx-cx)*0.5;
+    if(score<bestScore){bestScore=score;best=el;}
+  });
+  if(best)focusEl(best,behavior);
+  else window.scrollBy({top:dir*window.innerHeight*0.8,behavior:behavior});
+}
+function pageJump(active,dir,behavior){
+  var els=focusables(); if(!els.length)return;
+  var i=els.indexOf(active);
+  if(i<0){focusEl(els[0],behavior);return;}
+  var j=Math.min(els.length-1,Math.max(0,i+dir*5));
+  if(j===i)window.scrollBy({top:dir*window.innerHeight*0.8,behavior:behavior});
+  else focusEl(els[j],behavior);
+}
+function classJump(active,dir,behavior){
+  var heads=Array.prototype.slice.call(document.querySelectorAll("[data-section]"));
+  if(!heads.length)return;
+  var cur=active&&active.dataset?(active.dataset.section||active.dataset.clsname):null;
+  var i=-1;
+  heads.forEach(function(h,n){if(h.dataset.section===cur)i=n;});
+  var j=i+dir;
+  if(j<0){jumpToClass("ALL");return;}
+  if(j>=heads.length){focusSection(heads[heads.length-1],behavior);return;}
+  focusSection(heads[j],behavior);
 }
 document.addEventListener("keydown",function(e){
   var tag=(e.target&&e.target.tagName)||"";
   var inField=tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
+  var isRange=inField&&e.target.type==="range";
   if(e.key==="Escape"||(e.key==="Backspace"&&!inField)){
     e.preventDefault();
-    if(state.view==="calc")go("model");
-    else if(state.view==="model")go("home");
+    if(state.view==="calc")backToModel();
+    else if(state.view==="model")backToList();
     else if(state.view!=="home")go("home");
     return;
   }
-  if(inField&&e.target.type!=="range")return;
-  var dir=0;
-  if(e.key==="ArrowDown"||e.key==="ArrowRight")dir=1;
-  else if(e.key==="ArrowUp"||e.key==="ArrowLeft")dir=-1;
-  if(!dir)return;
+  /* Enter / Space on a class section header drops into its first model */
+  if((e.key==="Enter"||e.key===" ")&&e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-section")){
+    e.preventDefault();
+    var head=e.target, list=head.nextElementSibling;
+    var first=list?list.querySelector(".row"):null;
+    if(first)focusEl(first);
+    return;
+  }
+  var behavior=e.repeat?"auto":scrollBehavior();
+  var active=document.activeElement;
+  if(!inField&&(e.key==="PageDown"||e.key==="PageUp")){
+    e.preventDefault(); pageJump(active,e.key==="PageDown"?1:-1,behavior); return;
+  }
+  if(!inField&&(e.key==="Home"||e.key==="End")&&isListView()){
+    e.preventDefault();
+    var rows=document.querySelectorAll("#app .row");
+    if(rows.length)focusEl(e.key==="Home"?rows[0]:rows[rows.length-1],behavior);
+    return;
+  }
+  if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+  /* Left/Right keep native meaning inside text/number fields and sliders */
+  if(inField&&(e.key==="ArrowLeft"||e.key==="ArrowRight"))return;
   e.preventDefault();
-  var els=focusables(); if(!els.length)return;
-  var i=els.indexOf(document.activeElement);
-  var next=i<0?els[0]:els[Math.min(els.length-1,Math.max(0,i+dir))];
-  next.focus();
-  next.scrollIntoView({block:"nearest"});
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    spatialNext(active,e.key==="ArrowDown"?1:-1,behavior);
+    return;
+  }
+  var dir=e.key==="ArrowRight"?1:-1;
+  var inList=active&&active.closest&&active.closest(".list");
+  var onSection=active&&active.hasAttribute&&active.hasAttribute("data-section");
+  if(state.view==="home"&&(inList||onSection)){
+    classJump(active,dir,behavior);
+  }else if(inList||onSection){
+    pageJump(active,dir,behavior);
+  }else{
+    /* control rows: Right/Left move sideways when a neighbour exists, else page-jump */
+    var els=focusables(), r=active?active.getBoundingClientRect():null, best=null,bestScore=1e18;
+    if(r){
+      var cx=(r.left+r.right)/2, cy=(r.top+r.bottom)/2;
+      els.forEach(function(el){
+        if(el===active)return;
+        var q=el.getBoundingClientRect();
+        var qx=(q.left+q.right)/2, qy=(q.top+q.bottom)/2;
+        var dx=(qx-cx)*dir;
+        if(dx<8||Math.abs(qy-cy)>44)return;
+        var score=dx+Math.abs(qy-cy)*2;
+        if(score<bestScore){bestScore=score;best=el;}
+      });
+    }
+    if(best)focusEl(best,behavior);
+    else pageJump(active,dir,behavior);
+  }
 });
-render();
+render(true);
 if(document.documentElement.dataset.hatchTarget==="display_glasses"){
   var pf=document.querySelector('#app [data-my="26"]')||document.querySelector("#tabs button");
-  if(pf)pf.focus();
+  if(pf)pf.focus({preventScroll:true});
 }
+updateChrome();
 </script>
 </body>
 </html>
