@@ -90,6 +90,14 @@ h3{font-size:22px;margin:20px 0 8px}
 .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:800;
   font-size:13px;border-radius:6px;padding:2px 7px;vertical-align:middle;margin-left:8px}
 .badge.gold{background:var(--gold)}
+.badge.q4{background:var(--gold);color:#1a1400;font-size:14px;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.q4none{color:var(--faint);font-size:16px;font-weight:700;margin:2px 0 8px}
+.chips button.q4chip{border-color:var(--gold);color:var(--gold)}
+.chips button.q4chip[aria-pressed="true"]{background:var(--gold);color:#1a1400;border-color:var(--gold)}
+.toggle:disabled{opacity:.55;cursor:default}
+.incnote{color:var(--dim);font-size:15px;margin:2px 2px 10px}
+.q4table td,.q4table th{text-align:left}
+.q4table td:last-child,.q4table th:last-child{text-align:right;font-weight:800}
 button{touch-action:manipulation}
 .row{min-height:64px;scroll-margin-top:calc(var(--chips-h,64px) + 72px)}
 .chips button{min-height:48px}
@@ -205,7 +213,7 @@ html[data-hatch-target="display_glasses"] .result .monthly{font-size:56px}
   <nav class="tabs" id="tabs" aria-label="Sections"></nav>
   <main id="app" tabindex="-1"></main>
   <footer>December 2026 programs · valid thru Jan 4, 2027 · Verify in MBFS/NetStar before quoting.
-    <br>Source: MBUSA/MBFS Sales Program Guide v1.0 (Dec 1, 2026 – Jan 4, 2027). Dealer-confidential program data — for internal desk use.</footer>
+    <br>Sources: MBUSA/MBFS Sales Program Guide v1.0 (Dec 1, 2026 – Jan 4, 2027) · Enhanced 2026 Q4 4th &amp; Goal Cash bulletin (Dec 1, 2026). Dealer-confidential program data — for internal desk use.</footer>
 </div>
 <div id="progress" aria-hidden="true"><div id="progressThumb"></div></div>
 <div id="counter" aria-hidden="true"></div>
@@ -272,6 +280,10 @@ function goalCash(m){
   }
   return 0;
 }
+function q4Badge(m){
+  var g=goalCash(m);
+  return g?'<span class="badge q4">Q4 '+money(g)+'</span>':"";
+}
 function aprText(m){
   var cl=classOf(m);
   if(cl==="GLB")return"0.90% (24–60m) · 2.99% (61–72m) A1–T2";
@@ -289,7 +301,7 @@ function findModel(my,code){return MODELS.filter(function(m){return m.my===my&&m
 
 /* ---------- state ---------- */
 var state={
-  view:"home", my:26, cls:"ALL", query:"", kb:false,
+  view:"home", my:26, cls:"ALL", query:"", kb:false, q4Only:false,
   model:null, miles:15000,
   recent:[], returnTo:null, calcReturn:null,
   calc:null
@@ -307,7 +319,7 @@ function renderTabs(){
 function focusDescriptor(el){
   if(!el||el===document.body)return null;
   if(el.id)return "#"+el.id;
-  var attrs=["data-view","data-my","data-jump","data-k","data-mi","data-term","data-miles","data-tier","data-inc","data-incamt"];
+  var attrs=["data-view","data-my","data-jump","data-q4filter","data-k","data-mi","data-term","data-miles","data-tier","data-inc","data-incamt"];
   for(var i=0;i<attrs.length;i++){
     if(el.hasAttribute&&el.hasAttribute(attrs[i]))
       return "["+attrs[i]+'="'+el.getAttribute(attrs[i])+'"]';
@@ -330,7 +342,7 @@ function openModel(m,el){
     else if(el.classList.contains("recent-chip"))sel='.recent-chip[data-open="'+key(m)+'"]';
   }
   state.returnTo={view:state.view,sel:sel,scrollY:window.scrollY,
-    my:state.my,cls:state.cls,query:state.query};
+    my:state.my,cls:state.cls,query:state.query,q4Only:state.q4Only};
   state.model=m; state.miles=15000;
   state.recent=[key(m)].concat(state.recent.filter(function(k){return k!==key(m);})).slice(0,6);
   go("model");
@@ -338,7 +350,7 @@ function openModel(m,el){
 function backToList(){
   var r=state.returnTo;
   if(!r){go("home");return;}
-  state.my=r.my; state.cls=r.cls; state.query=r.query; state.view=r.view;
+  state.my=r.my; state.cls=r.cls; state.query=r.query; state.q4Only=!!r.q4Only; state.view=r.view;
   render(true);
   var el=r.sel?document.querySelector("#app "+r.sel):null;
   if(!el)el=$("#app button, #app input");
@@ -359,6 +371,7 @@ function modelRow(m,right,idx,total){
   return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+idx+'" data-total="'+total
     +'" data-clsname="'+esc(classOf(m))+'">'
     +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span>'
+    +q4Badge(m)
     +(m.mf24A1T2?'<span class="badge">24M SPECIAL</span>':'')
     +'<br><span class="meta">'+esc(classOf(m))+' · 24m residual '+m.residuals[0]+'% @15k'
     +(m.mibLease?' · MIB lease '+money(m.mibLease):'')+'</span></span>'
@@ -381,6 +394,7 @@ function renderHome(app){
   var q=state.query.trim().toUpperCase();
   var list=MODELS.filter(function(m){
     return m.my===state.my
+      &&(!state.q4Only||goalCash(m)>0)
       &&(!q||m.model.toUpperCase().indexOf(q)>=0||classOf(m).indexOf(q)>=0);
   }).sort(function(a,b){
     var d=CLASS_ORDER.indexOf(classOf(a))-CLASS_ORDER.indexOf(classOf(b));
@@ -428,10 +442,11 @@ function renderHome(app){
       +recentList.map(function(m){
         return '<button class="recent-chip" data-open="'+esc(key(m))+'">MY'+m.my+' '+esc(m.model)+'</button>';}).join("")+'</div>':"")
     +'<div class="classbar" id="classbar"><div class="chips" role="group" aria-label="Jump to class">'
+    +'<button class="q4chip" data-q4filter="1" aria-pressed="'+state.q4Only+'">Q4 Cash only</button>'
     +classes.map(function(c){
         return '<button data-jump="'+c+'" aria-pressed="'+(state.cls===c)+'">'+c+'</button>';}).join("")
     +'</div></div>'
-    +(total?'<p class="note listnote">'+total+' MY'+state.my+' models · ↑↓ move · ←→ jump class'
+    +(total?'<p class="note listnote">'+total+' MY'+state.my+' models'+(state.q4Only?' with Q4 4th &amp; Goal cash':'')+' · ↑↓ move · ←→ jump class'
         +(glasses?'':' · MF is the 24-month special where one exists, otherwise the 24–51m buy rate (A1–T2)')+'.</p>'
       :'<p class="note listnote">No models match. Clear the search to see all MY'+state.my+' models.</p>')
     +grouped;
@@ -439,6 +454,8 @@ function renderHome(app){
     b.onclick=function(){state.my=+b.dataset.my;state.cls="ALL";render();window.scrollTo(0,0);};});
   Array.prototype.forEach.call(app.querySelectorAll("[data-jump]"),function(b){
     b.onclick=function(){jumpToClass(b.dataset.jump);};});
+  var q4f=app.querySelector("[data-q4filter]");
+  if(q4f)q4f.onclick=function(){state.q4Only=!state.q4Only;state.cls="ALL";render();window.scrollTo(0,0);};
   var gs=$("#goSpecials"); if(gs)gs.onclick=function(){go("specials");};
   var qEl=$("#q");
   qEl.oninput=function(){state.query=qEl.value;state.cls="ALL";
@@ -469,7 +486,7 @@ function renderSpecials(app){
     +'<div class="list">'+list.map(function(m,i){
       return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+(i+1)+'" data-total="'+list.length
         +'" data-clsname="'+esc(classOf(m))+'"><span class="boardrank">'+(i+1)+'</span>'
-        +'<span><span class="code">'+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))
+        +'<span><span class="code">'+esc(m.model)+'</span>'+q4Badge(m)+'<br><span class="meta">'+esc(classOf(m))
         +' · MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2 / '+mfDisp(m.mf24T3T4)+' T3–T4'
         +' · residual '+m.residuals[0]+'% @15k'+(m.mibLease?' · MIB '+money(m.mibLease):'')+'</span></span>'
         +'<span class="right"><span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">/ 24m · Δ36 '+esc(m.delta36||"—")+'</span></span>'
@@ -485,7 +502,7 @@ function renderBoards(app){
       +list.map(function(m,i){
         return '<button class="row" data-open="'+esc(key(m))+'" data-idx="'+(i+1)+'" data-total="'+list.length
           +'" data-clsname="'+esc(classOf(m))+'"><span class="boardrank">'+(i+1)+'</span>'
-          +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span><br><span class="meta">'+esc(classOf(m))+'</span></span>'
+          +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span>'+q4Badge(m)+'<br><span class="meta">'+esc(classOf(m))+'</span></span>'
           +'<span class="right">'+rightFn(m)+'</span></button>';
       }).join("")+'</div>';
   }
@@ -493,7 +510,42 @@ function renderBoards(app){
   var hiRes=MODELS.slice().sort(function(a,b){return b.residuals[0]-a.residuals[0];}).slice(0,10);
   var bigMib=MODELS.filter(function(m){return m.mibLease;})
     .sort(function(a,b){return b.mibLease-a.mibLease;}).slice(0,10);
+  var q4Groups=[[26,1000,"MY26 E-Sedan · CLE · EQE · EQS · GLS"],
+                [26,750,"MY26 C · GLA · GLB"],
+                [27,500,"MY27 C · E-Sedan · CLA · CLE · GLC"]];
+  var q4Total=MODELS.filter(function(m){return goalCash(m)>0;}).length;
+  var q4Idx=0;
+  var q4Html='<h3 tabindex="0" data-stop>Q4 4th &amp; Goal Cash — who qualifies</h3>'
+    +'<p class="note">'+q4Total+' models qualify. Deliveries Dec 1, 2026 – Jan 4, 2027 · MBFS-Lease, MBFS-Finance or Non-MBFS Finance · all credit tiers · combinable with MIB where permitted · auto-applied at DDR. Tap a model for its card.</p>'
+    +q4Groups.map(function(g){
+      var list=MODELS.filter(function(m){return m.my===g[0]&&goalCash(m)===g[1];})
+        .sort(function(a,b){
+          var d=CLASS_ORDER.indexOf(classOf(a))-CLASS_ORDER.indexOf(classOf(b));
+          return d||a.model.localeCompare(b.model);});
+      var lastCls=null,rows="";
+      list.forEach(function(m){
+        q4Idx++;
+        var c=classOf(m);
+        if(c!==lastCls){
+          var cnt=list.filter(function(x){return classOf(x)===c;}).length;
+          rows+='<div class="section-head" tabindex="-1" data-section="Q4'+g[1]+'-'+esc(c)+'" data-idx="'+q4Idx
+            +'" data-total="'+q4Total+'" data-clsname="'+esc(c)+'"><span>'+esc(c)+'</span>'
+            +'<span class="cnt">'+cnt+' model'+(cnt===1?"":"s")+'</span></div>';
+          lastCls=c;
+        }
+        rows+='<button class="row" data-open="'+esc(key(m))+'" data-idx="'+q4Idx+'" data-total="'+q4Total
+          +'" data-clsname="'+esc(c)+'"><span class="boardrank">'+q4Idx+'</span>'
+          +'<span><span class="code">MY'+m.my+' '+esc(m.model)+'</span>'+q4Badge(m)
+          +'<br><span class="meta">'+esc(c)+(m.mibLease?' · MIB lease '+money(m.mibLease):'')+'</span></span>'
+          +'<span class="right"><span class="mf num" style="color:var(--gold)">'+money(g[1])+'</span>'
+          +'<br><span class="pay">Q4 cash</span></span></button>';
+      });
+      return '<h3 tabindex="0" data-stop>'+money(g[1])+' — '+g[2]+' ('+list.length+' models)</h3>'
+        +'<div class="list">'+rows+'</div>';
+    }).join("")
+    +'<p class="note"><b style="color:#fff">Does NOT qualify:</b> MY26 GLC and CLA · MY27 GLA, GLB, GLS, EQE and EQS · E-Class wagons (E450S4, E53ES4) · GLE, S, G, SL and GT either year.</p>';
   app.innerHTML='<h2 tabindex="0" data-stop>Quick Boards</h2>'
+    +q4Html
     +board("Lowest 24m payments","Featured 24-month special payment, MY26.",lowPmt,function(m){
       return '<span class="mf num">'+money(m.pmt24)+'</span><br><span class="pay">MF '+mfDisp(m.mf24A1T2)+' · Δ36 '+esc(m.delta36||"—")+'</span>';})
     +board("Highest 24m residuals","Residual % at 24 months, 15,000 mi/yr base. Add +3% at 10k/yr, +4% at 7.5k/yr.",hiRes,function(m){
@@ -536,7 +588,8 @@ function renderModel(app){
   app.innerHTML=
     '<button class="backbtn" id="back">← Back'+(state.returnTo&&state.returnTo.view==="specials"?" to 24M Specials":state.returnTo&&state.returnTo.view==="boards"?" to Boards":" to models")+'</button>'
     +'<h2 style="margin:8px 0">MY'+m.my+' '+esc(m.model)
-    +' <span class="note" style="font-size:20px">'+esc(classOf(m))+'</span></h2>'
+    +' <span class="note" style="font-size:20px">'+esc(classOf(m))+'</span>'+q4Badge(m)+'</h2>'
+    +(goal?'':'<p class="q4none">No Q4 cash — this model does not qualify for 4th &amp; Goal.</p>')
     +'<div class="hero24" tabindex="0" data-stop>'+hero+'</div>'
     +'<button class="cta" id="toCalc">Lease calculator — 24 vs 36 →</button>'
     +'<h3 tabindex="0" data-stop>Residuals by term</h3>'
@@ -552,7 +605,7 @@ function renderModel(app){
     +kv("MIB — MBFS finance",money(m.mibFinance))
     +kv("MIB — non-MBFS",money(m.mibNon))
     +kv("Lease bonus cash","—")
-    +kv("Q4 4th &amp; Goal cash",goal?money(goal):"—",goal?"good":"")
+    +kv("Q4 4th &amp; Goal cash"+(goal?" (stacks with MIB)":""),goal?money(goal):"No Q4 cash — not eligible",goal?"good":"")
     +kv("DEAP (excl. dealer contribution)",money(m.deap))
     +kv("Fleet / Star Access — MBFS lease",money(m.fleetLease))
     +kv("Fleet — MBFS finance",money(m.fleetFinance))
@@ -662,9 +715,15 @@ function renderCalc(app){
   }
   var incRows=Object.keys(c.inc).map(function(k){
     var inc=c.inc[k];
-    return '<div class="incrow"><button class="toggle" data-inc="'+k+'" aria-pressed="'+inc.on+'">'
+    if(k==="goal"&&goalCash(m)===0){
+      return '<div class="incrow"><button class="toggle" disabled aria-pressed="false">'
+        +'<span class="box"></span><span>Q4 4th &amp; Goal cash — not eligible on MY'+m.my+' '+esc(m.model)+'</span></button></div>';
+    }
+    var row='<div class="incrow"><button class="toggle" data-inc="'+k+'" aria-pressed="'+inc.on+'">'
       +'<span class="box">'+(inc.on?"✓":"")+'</span><span>'+inc.label+'</span></button>'
       +'<input type="number" inputmode="decimal" data-incamt="'+k+'" value="'+inc.amt+'" aria-label="'+inc.label+' amount"></div>';
+    if(k==="goal")row+='<p class="incnote">Auto-applied at DDR when MBFS-Lease/Finance or Non-MBFS selected. Deliveries Dec 1, 2026 – Jan 4, 2027; combinable with MIB where permitted.</p>';
+    return row;
   }).join("");
   var r24=compute(c,24), r36=compute(c,36);
   function vsCol(rr,label){
@@ -690,7 +749,7 @@ function renderCalc(app){
   app.innerHTML=
     '<button class="backbtn" id="back">← MY'+m.my+' '+esc(m.model)+' program card</button>'
     +'<h2 style="margin:8px 0">Lease Calculator</h2>'
-    +'<p class="note">MY'+m.my+' '+esc(m.model)+' ('+esc(classOf(m))+')'
+    +'<p class="note">MY'+m.my+' '+esc(m.model)+' ('+esc(classOf(m))+')'+q4Badge(m)
     +(m.mf24A1T2?' · 24m special MF <b class="num" style="color:var(--accent)">'+mfDisp(m.mf24A1T2)+'</b> A1–T2':' · no 24m special')
     +' · 24–51m MF <span class="num">'+mfDisp(m.mfA1T2)+'</span> A1–T2</p>'
     +resultHtml
@@ -817,9 +876,21 @@ function renderGuide(app){
   +'<li>MSDs reduce the MF per deposit (calculator default −0.00007 each, up to 10) and are refundable.</li></ul>'
   +'<h3 tabindex="0" data-stop>Incentives</h3><ul>'
   +'<li><b>MIB</b> (Mercedes Incentive Bonus): select the Sales Program dropdown on the DDR screen by sale type. Walkaway Balloon uses MIB MBFS Lease; non-walkaway uses MIB MBFS Finance.</li>'
-  +'<li><b>Q4 4th &amp; Goal Cash:</b> $1,000 MY26 E-Sedan/CLE/GLS/EQE/EQS · $500 MY27 C/E-Sedan/CLA/CLE/GLC · $750 MY26 C/GLA/GLB.</li>'
+  +'<li><b>Q4 4th &amp; Goal Cash:</b> see the Q4 card below — qualifying models carry a gold Q4 badge in every list, and the Boards tab lists all 58.</li>'
   +'<li>Compatibility highlights: MIB stacks with the special lease rate, LAP and single-pay. <b>CSIP does not stack with MIB/fleet</b> per the matrix — verify the full matrix before quoting.</li>'
   +'<li>DEAP excludes dealer contribution. Fleet = Star Access (PEP enhancement published separately).</li></ul>'
+  +'<h3 tabindex="0" data-stop>Q4 4th &amp; Goal Cash (Enhanced 2026 Q4)</h3>'
+  +'<table class="q4table"><thead><tr><th>Model year</th><th>Eligible classes</th><th>Cash</th></tr></thead><tbody>'
+  +'<tr><td>MY26</td><td>E-Sedan, CLE, EQE, EQS, GLS</td><td>$1,000</td></tr>'
+  +'<tr><td>MY26</td><td>C, GLA, GLB</td><td>$750</td></tr>'
+  +'<tr><td>MY27</td><td>C, E-Sedan, CLA, CLE, GLC</td><td>$500</td></tr>'
+  +'</tbody></table><ul>'
+  +'<li>Valid for eligible retail <b>deliveries Dec 1, 2026 – Jan 4, 2027</b>. All credit tiers eligible (subject to MBFS approval where applicable).</li>'
+  +'<li>Sale types: <b>MBFS-Lease, MBFS-Finance and Non-MBFS Finance</b>. New and <b>ExCVP</b> DDRs eligible; standard CVP units entering service are <b>NOT</b> eligible.</li>'
+  +'<li><b>Combinable with MIB</b> and other cash programs where permitted — exclusions/compatibility per the Program Matrix “4th &amp; Goal Cash”.</li>'
+  +'<li><b>Auto-applied at DDR</b> when MBFS-Lease, MBFS-Finance or Non-MBFS Finance is selected and program requirements are met.</li>'
+  +'<li>E-Sedan = E-Class sedan only — E450S4 / E53ES4 wagons do not qualify. Also out: MY26 GLC/CLA, MY27 GLA/GLB/GLS/EQE/EQS, and GLE/S/G/SL/GT either year. 58 models qualify — see the Q4 Cash board.</li>'
+  +'<li>Source: Sales Operations bulletin, Enhanced 2026 Q4: 4th &amp; Goal Cash, Dec 1, 2026.</li></ul>'
   +'<h3 tabindex="0" data-stop>LAP — Loyalty Accelerator</h3><ul>'
   +'<li><b>3-payment credit:</b> maturing from any eligible MBFS First Class Lease / Walkaway Balloon into any new MY26/MY27 (incl. G580W4E; excl. G550W4, G63W4, vans).</li>'
   +'<li><b>6-payment credit:</b> maturing from GLE/ML, GLS/GL or S-Class into any new MY26 (same exclusions).</li>'
