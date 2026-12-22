@@ -89,10 +89,13 @@
     font-size: 17px; color: #c4d2e4; line-height: 1.4; text-align: center;
   }
   #mapwrap { flex: none; margin-bottom: 10px; }
-  #map { display: block; width: 100%; height: 400px; background: #070b14;
+  #map { display: block; width: 100%; height: 305px; background: #070b14;
     border: 2px solid #22304a; border-radius: 14px; }
   #maplbl { font-size: 14px; color: #9fb3c8; text-align: center; margin-top: 5px; }
   #maplbl b { color: #d7e3f2; }
+  .item.compact { padding: 8px 15px; margin-bottom: 7px; }
+  .item.compact .name { font-size: 18px; }
+  .item.compact .desc { display: none; }
   footer { flex: none; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
 </style>
 </head>
@@ -138,6 +141,7 @@ const state = {
   dataSource: null,   /* label of source that last succeeded */
   fetchError: null,   /* string when last cycle failed entirely */
   fetching: false,
+  gpsError: null,
   heading: null,      /* deg, direction user is looking (compass) */
   headingSrc: null,   /* compass | track | north */
   stack: [{ name: "map", focus: 0 }],
@@ -310,7 +314,8 @@ function updateGpsUi() {
     $gpsb.className = "banner"; $demo.className = "banner";
   } else if (state.mode === "wait") {
     $pill.textContent = "GPS…"; $pill.className = "";
-    $demo.textContent = "Acquiring GPS — traffic will center on your location.";
+    $demo.textContent = "Acquiring GPS — traffic will center on your location." +
+      (state.gpsError ? " (" + state.gpsError + ")" : "");
     $demo.classList.add("on");
   } else if (state.mode === "demo") {
     $pill.textContent = "DEMO"; $pill.className = "demo";
@@ -433,7 +438,7 @@ function render(scroll) {
     ];
     rows.forEach(r => {
       rowActions.push(r);
-      html += "<button class='item " + r.cls + "'>" + r.html + "</button>";
+      html += "<button class='item compact " + r.cls + "'>" + r.html + "</button>";
     });
   } else if (scr.name === "detail") {
     const t = state.targets.find(x => x.hex === scr.hex);
@@ -580,7 +585,7 @@ function drawMap() {
   const cv = document.getElementById("map");
   const lbl = document.getElementById("maplbl");
   if (!cv) return;
-  const W = cv.clientWidth || 560, H = 400;
+  const W = cv.clientWidth || 560, H = 305;
   const dpr = window.devicePixelRatio || 1;
   if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const ctx = cv.getContext("2d");
@@ -667,25 +672,40 @@ function drawMap() {
 let gpsTimer = setTimeout(() => {
   if (state.mode === "wait") { state.mode = "demo"; render(false); schedulePoll(0); }
 }, 20000); /* wait for a real fix; DEMO Salinas only after 20 s */
+function onFix(p) {
+  clearTimeout(gpsTimer);
+  const wasLive = state.mode === "live";
+  state.mode = "live";
+  state.gpsError = null;
+  state.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  state.ownAltFt = p.coords.altitude != null ? p.coords.altitude * 3.28084 : null;
+  state.ownGsKt = p.coords.speed != null ? p.coords.speed * 1.94384 : null;
+  state.ownTrack = (p.coords.heading != null && !isNaN(p.coords.heading)) ? p.coords.heading : null;
+  state.lastFixAt = Date.now();
+  if (!wasLive) { render(false); schedulePoll(0); }
+  else updateGpsUi();
+}
+function onGpsError(err) {
+  /* Only a hard permission denial goes DEMO right away. Timeouts and
+     position-unavailable keep acquiring — the 20 s timer is the DEMO gate. */
+  state.gpsError = err && err.code === 1 ? "location permission denied"
+    : err && err.code === 2 ? "position unavailable, retrying"
+    : err && err.code === 3 ? "GPS timeout, retrying" : "GPS error, retrying";
+  if (err && err.code === 1 && state.mode === "wait") {
+    state.mode = "demo"; render(false); schedulePoll(0);
+  } else if (state.mode === "wait") {
+    updateGpsUi();
+  }
+}
 if (navigator.geolocation) {
-  navigator.geolocation.watchPosition(
-    p => {
-      clearTimeout(gpsTimer);
-      const wasDemo = state.mode !== "live";
-      state.mode = "live";
-      state.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
-      state.ownAltFt = p.coords.altitude != null ? p.coords.altitude * 3.28084 : null;
-      state.ownGsKt = p.coords.speed != null ? p.coords.speed * 1.94384 : null;
-      state.ownTrack = (p.coords.heading != null && !isNaN(p.coords.heading)) ? p.coords.heading : null;
-      state.lastFixAt = Date.now();
-      if (wasDemo) { render(false); schedulePoll(0); }
-      else updateGpsUi();
-    },
-    () => {
-      if (state.mode === "wait") { state.mode = "demo"; render(false); schedulePoll(0); }
-    },
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
-  );
+  const opts = { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 };
+  navigator.geolocation.watchPosition(onFix, onGpsError, opts);
+  navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
+  /* active retry while not live: some webviews only deliver on request */
+  setInterval(() => {
+    if (state.mode !== "live" && navigator.geolocation)
+      navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
+  }, 8000);
 } else {
   state.mode = "demo";
 }
