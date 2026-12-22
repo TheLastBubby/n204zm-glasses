@@ -88,6 +88,11 @@
     padding: 18px 15px; margin-bottom: 10px;
     font-size: 17px; color: #c4d2e4; line-height: 1.4; text-align: center;
   }
+  #mapwrap { flex: none; margin-bottom: 10px; }
+  #map { display: block; width: 100%; height: 400px; background: #070b14;
+    border: 2px solid #22304a; border-radius: 14px; }
+  #maplbl { font-size: 14px; color: #9fb3c8; text-align: center; margin-top: 5px; }
+  #maplbl b { color: #d7e3f2; }
   footer { flex: none; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
 </style>
 </head>
@@ -133,7 +138,9 @@ const state = {
   dataSource: null,   /* label of source that last succeeded */
   fetchError: null,   /* string when last cycle failed entirely */
   fetching: false,
-  stack: [{ name: "list", focus: 0 }],
+  heading: null,      /* deg, direction user is looking (compass) */
+  headingSrc: null,   /* compass | track | north */
+  stack: [{ name: "map", focus: 0 }],
 };
 let rowActions = [];
 
@@ -251,6 +258,7 @@ function schedulePoll(ms) {
   pollTimer = setTimeout(poll, ms);
 }
 function poll() {
+  if (state.mode === "wait") { schedulePoll(1000); return; } /* no Salinas default while acquiring GPS */
   if (document.hidden || state.fetching) { schedulePoll(POLL_MS); return; }
   state.fetching = true;
   updateSub();
@@ -300,6 +308,10 @@ function updateGpsUi() {
   } else if (state.mode === "live") {
     $pill.textContent = "GPS LIVE"; $pill.className = "live";
     $gpsb.className = "banner"; $demo.className = "banner";
+  } else if (state.mode === "wait") {
+    $pill.textContent = "GPS…"; $pill.className = "";
+    $demo.textContent = "Acquiring GPS — traffic will center on your location.";
+    $demo.classList.add("on");
   } else if (state.mode === "demo") {
     $pill.textContent = "DEMO"; $pill.className = "demo";
     $demo.textContent = "DEMO — no GPS fix. Traffic is around Salinas, CA (KSNS).";
@@ -374,6 +386,12 @@ function render(scroll) {
   if (scr.name === "list") {
     const rows = [];
     rows.push({
+      id: "mapview", cls: "",
+      html: "<div class='name'>Map view</div>" +
+            "<div class='desc'>Heading-up traffic scope around you</div>",
+      action: () => { state.stack = [{ name: "map", focus: 0 }]; render(false); },
+    });
+    rows.push({
       id: "range", cls: "",
       html: "<div class='name'>Range: <span class='ident'>" + state.rangeNm + " NM</span></div>" +
             "<div class='desc'>Enter cycles 10 / 25 / 40 NM</div>",
@@ -392,6 +410,27 @@ function render(scroll) {
             "<div class='desc'>Latency, coverage gaps, data source — read this</div>",
       action: () => push({ name: "about", focus: 0 }),
     });
+    rows.forEach(r => {
+      rowActions.push(r);
+      html += "<button class='item " + r.cls + "'>" + r.html + "</button>";
+    });
+  } else if (scr.name === "map") {
+    html += "<div id='mapwrap'><canvas id='map'></canvas>" +
+      "<div id='maplbl'></div></div>";
+    const rows = [
+      { id: "range", cls: "",
+        html: "<div class='name'>Range: <span class='ident'>" + state.rangeNm + " NM</span></div>" +
+              "<div class='desc'>Enter cycles 10 / 25 / 40 NM</div>",
+        action: cycleRange },
+      { id: "listview", cls: "",
+        html: "<div class='name'>List view</div>" +
+              "<div class='desc'>Nearest-first list with bearings and altitudes</div>",
+        action: () => { state.stack = [{ name: "list", focus: 0 }]; render(false); } },
+      { id: "about", cls: "",
+        html: "<div class='name'>About &amp; limits</div>" +
+              "<div class='desc'>Latency, coverage gaps, data source — read this</div>",
+        action: () => push({ name: "about", focus: 0 }) },
+    ];
     rows.forEach(r => {
       rowActions.push(r);
       html += "<button class='item " + r.cls + "'>" + r.html + "</button>";
@@ -437,11 +476,15 @@ function render(scroll) {
       "<div class='row'><b>Highlighting:</b> red = within 3 NM and within 1,000 ft of your " +
       "altitude (or altitude unknown); amber = within 5 NM and 1,500 ft. Ground traffic " +
       "shows only within 5 NM, marked GND.</div>" +
-      "<div class='row'><b>Data source:</b> adsb.fi open data, falling back to adsb.lol, " +
-      "via a relay (the feeds don't allow direct browser access). Public relays can be " +
-      "slow or down — if updates stall, the STALE DATA banner says so. Requires a phone " +
+      "<div class='row'><b>Map view:</b> heading-up scope centered on you — the top of " +
+      "the scope is the direction you're looking (compass), or your GPS track when moving " +
+      "if no compass is available. Rings are half and full selected range. Labels show " +
+      "callsign and altitude relative to you in hundreds of feet.</div>" +
+      "<div class='row'><b>Data source:</b> Flightradar24 feed via Samuel's own Cloudflare " +
+      "relay, falling back to adsb.fi/adsb.lol public relays. If updates stall, the STALE " +
+      "DATA banner says so. Requires a phone " +
       "data connection; it will not work offline or out of coverage.</div>" +
-      "<div class='row'><b>DEMO mode:</b> without a GPS fix after 8 seconds, traffic is " +
+      "<div class='row'><b>DEMO mode:</b> without a GPS fix after 20 seconds, traffic is " +
       "centered on Salinas (KSNS) and labeled DEMO.</div>" +
       "</div>";
     rowActions.push({ id: "back", action: pop });
@@ -458,6 +501,7 @@ function render(scroll) {
   }
   if (scr.focus >= rowActions.length) scr.focus = Math.max(0, rowActions.length - 1);
   paint(scroll);
+  if (scr.name === "map") drawMap();
 }
 function paint(scroll) {
   const scr = currentScreen();
@@ -503,10 +547,126 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("focus", () => schedulePoll(0));
 
+
+/* ================= heading (where the user is looking) ================= */
+let headingSmooth = null;
+function setHeading(deg, src) {
+  if (deg == null || isNaN(deg)) return;
+  deg = ((deg % 360) + 360) % 360;
+  if (headingSmooth == null) headingSmooth = deg;
+  else {
+    let d = ((deg - headingSmooth + 540) % 360) - 180;
+    headingSmooth = ((headingSmooth + d * 0.25) % 360 + 360) % 360;
+  }
+  state.heading = headingSmooth;
+  state.headingSrc = src;
+  if (currentScreen().name === "map") drawMap();
+}
+function onOrient(e) {
+  if (typeof e.webkitCompassHeading === "number") setHeading(e.webkitCompassHeading, "compass");
+  else if (e.absolute && typeof e.alpha === "number") setHeading(360 - e.alpha, "compass");
+}
+window.addEventListener("deviceorientationabsolute", onOrient);
+window.addEventListener("deviceorientation", onOrient);
+function currentHeading() {
+  if (state.heading != null) return { deg: state.heading, src: "compass" };
+  if (state.ownTrack != null && state.ownGsKt != null && state.ownGsKt > 5)
+    return { deg: state.ownTrack, src: "track" };
+  return { deg: 0, src: "north" };
+}
+
+/* ================= heading-up traffic scope ================= */
+function drawMap() {
+  const cv = document.getElementById("map");
+  const lbl = document.getElementById("maplbl");
+  if (!cv) return;
+  const W = cv.clientWidth || 560, H = 400;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2;
+  const R = Math.min(W, H) / 2 - 26;
+  const hdg = currentHeading();
+  const pxPerNm = R / state.rangeNm;
+
+  /* rings */
+  ctx.strokeStyle = "#22304a"; ctx.lineWidth = 1.5;
+  [0.5, 1].forEach(f => {
+    ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2); ctx.stroke();
+  });
+  ctx.fillStyle = "#62748c"; ctx.font = "600 13px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText((state.rangeNm / 2) + "", cx + 4, cy - R * 0.5 + 14);
+  ctx.fillText(state.rangeNm + " NM", cx + 4, cy - R + 14);
+
+  /* cardinal ticks, rotated so heading is up */
+  ctx.font = "700 16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([t, brg]) => {
+    const a = (brg - hdg.deg) * Math.PI / 180;
+    const x = cx + Math.sin(a) * (R + 14), y = cy - Math.cos(a) * (R + 14);
+    ctx.fillStyle = t === "N" ? "#6cb2ff" : "#7d90a8";
+    ctx.fillText(t, x, y);
+  });
+  /* heading lubber line */
+  ctx.strokeStyle = "#6cb2ff"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, cy - R - 4); ctx.lineTo(cx, cy - R + 12); ctx.stroke();
+
+  /* targets */
+  let labeled = 0;
+  state.targets.forEach(t => {
+    if (t.rangeNm > state.rangeNm) return;
+    const a = (t.bearing - hdg.deg) * Math.PI / 180;
+    const x = cx + Math.sin(a) * t.rangeNm * pxPerNm;
+    const y = cy - Math.cos(a) * t.rangeNm * pxPerNm;
+    const col = t.threat === "red" ? "#ff6b61" : t.threat === "amber" ? "#ffb02e"
+      : t.ground ? "#62748c" : "#39d98a";
+    /* velocity vector: 1 minute of travel */
+    if (t.track != null && t.gsKt != null && t.gsKt > 20 && !t.ground) {
+      const va = (t.track - hdg.deg) * Math.PI / 180;
+      const vl = Math.min(t.gsKt / 60, state.rangeNm / 3) * pxPerNm;
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.sin(va) * vl, y - Math.cos(va) * vl); ctx.stroke();
+    }
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    if (t.ground) ctx.rect(x - 4, y - 4, 8, 8);
+    else { ctx.moveTo(x, y - 7); ctx.lineTo(x + 6, y + 5); ctx.lineTo(x - 6, y + 5); ctx.closePath(); }
+    ctx.fill();
+    if (!t.ground && (t.threat || labeled < 10)) {
+      labeled++;
+      const id = t.callsign || t.reg || t.hex;
+      const rel = t.relAlt != null
+        ? " " + (t.relAlt >= 0 ? "+" : "−") + Math.round(Math.abs(t.relAlt) / 100)
+        : (t.altFt != null ? " " + Math.round(t.altFt / 100) : "");
+      ctx.font = "600 13px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0b101c";
+      const w = ctx.measureText(id + rel).width;
+      ctx.fillRect(x + 8, y - 9, w + 6, 18);
+      ctx.fillStyle = col;
+      ctx.fillText(id + rel, x + 11, y);
+    }
+  });
+
+  /* ownship */
+  ctx.fillStyle = "#f2f5fa";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 11); ctx.lineTo(cx + 8, cy + 8); ctx.lineTo(cx, cy + 4);
+  ctx.lineTo(cx - 8, cy + 8); ctx.closePath(); ctx.fill();
+
+  if (lbl) {
+    const srcTxt = hdg.src === "compass" ? "heading-up (compass)"
+      : hdg.src === "track" ? "track-up (GPS)" : "north-up (no compass yet)";
+    lbl.innerHTML = "<b>" + String(Math.round(hdg.deg)).padStart(3, "0") + "°</b> up · " +
+      srcTxt + " · " + state.targets.length + " targets";
+  }
+}
+
 /* ================= GPS ================= */
 let gpsTimer = setTimeout(() => {
   if (state.mode === "wait") { state.mode = "demo"; render(false); schedulePoll(0); }
-}, 8000);
+}, 20000); /* wait for a real fix; DEMO Salinas only after 20 s */
 if (navigator.geolocation) {
   navigator.geolocation.watchPosition(
     p => {
@@ -531,7 +691,7 @@ if (navigator.geolocation) {
 }
 
 /* 1s ticker: data age + GPS staleness */
-setInterval(() => { updateGpsUi(); updateSub(); }, 1000);
+setInterval(() => { updateGpsUi(); updateSub(); if (currentScreen().name === "map") drawMap(); }, 1000);
 
 render(false);
 schedulePoll(0);
