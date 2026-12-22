@@ -116,9 +116,10 @@ const DEMO_POS = { lat: 36.6628, lon: -121.6063 }; /* KSNS Salinas */
 const RANGES = [10, 25, 40];
 const POLL_MS = 10000;
 const FETCH_TIMEOUT_MS = 14000; /* public relays can be slow */
-const WORKER_URL = ""; /* Samuel's own Cloudflare Worker relay, when deployed:
-   e.g. "https://traffic-relay.<account>.workers.dev" — see traffic-relay-worker.js.
-   When set it becomes the primary source and the public relays are backup. */
+const WORKER_URL = "https://n204zm-traffic.siebacca.workers.dev";
+/* Samuel's own Cloudflare Worker relay (deployed Dec 22, 2026, v3:
+   Flightradar24 feed first because adsb.fi/adsb.lol/OpenSky block
+   Cloudflare edge IPs). Primary source; public relays are backup. */
 const GPS_STALE_MS = 90000;
 
 const state = {
@@ -177,7 +178,7 @@ function sources(lat, lon, nm) {
   const lol = "https://api.adsb.lol/v2/lat/" + lat.toFixed(4) +
               "/lon/" + lon.toFixed(4) + "/dist/" + nm;
   const list = [];
-  if (WORKER_URL) list.push({ label: "adsb.fi (own relay)",
+  if (WORKER_URL) list.push({ label: "own relay",
     url: WORKER_URL + "/v2/point/" + lat.toFixed(4) + "/" + lon.toFixed(4) + "/" + nm });
   list.push(
     { label: "adsb.fi", url: relayA(fi) },
@@ -196,7 +197,8 @@ function fetchJson(url) {
 }
 /* readsb-style record (adsb.fi "aircraft", adsb.lol "ac") -> internal model */
 function normalize(ac) {
-  const ground = ac.alt_baro === "ground";
+  const ground = ac.alt_baro === "ground" || ac.alt_baro === 0;
+  /* FR24 via own relay reports altitude 0 for ground traffic */
   const alt = ground ? null
     : (typeof ac.alt_baro === "number" ? ac.alt_baro
     : (typeof ac.alt_geom === "number" ? ac.alt_geom : null));
