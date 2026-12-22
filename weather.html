@@ -46,6 +46,7 @@
   #gpspill { font-size: 14px; font-weight: 800; padding: 6px 12px; border-radius: 999px; border: 2px solid #35d07f; color: #35d07f; white-space: nowrap; }
   #gpspill.demo { border-color: #ffb340; color: #ffb340; }
   #gpspill.wait { border-color: #8a97a3; color: #c7d2db; }
+  #gpspill.stale { border-color: #ff453a; color: #ff6b61; }
   .banner {
     display: none; margin-top: 10px; padding: 9px 14px; border-radius: 12px;
     font-size: 17px; font-weight: 800; text-align: center; letter-spacing: .3px; line-height: 1.35;
@@ -53,6 +54,7 @@
   .banner.on { display: block; }
   #demobanner { background: #3a2a00; border: 2px solid #ffb340; color: #ffd88a; }
   #stalebanner { background: #3d0d0b; border: 2px solid #ff453a; color: #ffb3ad; }
+  #gpsbanner { background: #3d0d0b; border: 2px solid #ff453a; color: #ffb3ad; }
   .posline { padding: 12px 4px 2px; font-size: 19px; font-weight: 700; line-height: 1.4; color: #c7d2db; }
   .posline b { color: #fff; font-size: 22px; }
   .posline .lab { color: #8fa3b3; font-size: 13px; font-weight: 800; letter-spacing: 1.2px; display: block; }
@@ -131,6 +133,7 @@
     <div id="gpspill" class="wait">GPS…</div>
   </header>
   <div id="demobanner" class="banner"></div>
+  <div id="gpsbanner" class="banner"></div>
   <div id="stalebanner" class="banner"></div>
   <main id="app"></main>
   <div class="foot">Arrows move · Enter select · Esc/Backspace back. Glance aid only — brief with ForeFlight / 1800wxbrief before flight.</div>
@@ -429,6 +432,7 @@ const state = {
   mode: "wait", /* wait | live | demo-auto | demo-manual */
   pos: { lat: DEMO_POS.lat, lon: DEMO_POS.lon, altFt: null, gsKt: null, track: null, ts: 0 },
   liveFix: null,
+  gpsError: null,    /* {code, at} of last geolocation error, for diagnostics */
   metars: {},        /* id -> decoded + fetchedAt */
   tafs: {},          /* id -> parsed + fetchedAt */
   winds: null,       /* {levels, hourUTC, fetchedAt, lat, lon} */
@@ -441,6 +445,7 @@ const state = {
 const $app = document.getElementById("app");
 const $pill = document.getElementById("gpspill");
 const $demoBanner = document.getElementById("demobanner");
+const $gpsBanner = document.getElementById("gpsbanner");
 const $staleBanner = document.getElementById("stalebanner");
 
 function esc(s) {
@@ -477,6 +482,17 @@ function ageClass(ts) {
   const min = (Date.now() - ts) / 60000;
   return min > 120 ? "veryold" : min > 75 ? "old" : "";
 }
+/* age of the last real GPS fix (Infinity if none yet) */
+function fixAgeMs() {
+  const ts = state.liveFix && state.liveFix.ts;
+  return ts ? Date.now() - ts : Infinity;
+}
+function fmtFixAge() {
+  const s = Math.round(fixAgeMs() / 1000);
+  if (s < 90) return s + "s";
+  const m = Math.round(s / 60);
+  return m < 90 ? m + "m" : (m / 60).toFixed(1) + "h";
+}
 
 /* ================= cache (last good weather, survives offline) ================= */
 const CACHE_KEY = "wxmini-cache-v1";
@@ -506,11 +522,20 @@ function loadCache() {
    TAFs come from api.weather.gov products. The FD winds-aloft product was
    discontinued with the NAM retirement, so winds aloft are model pressure-
    level winds from Open-Meteo, interpolated to altitude. */
+/* every fetch gets a hard 12s abort — a hung request must never wedge
+   state.fetching (that blocked refetch + manual refresh indefinitely).
+   The timer is deliberately not cleared on response: it also bounds a
+   hung response body; aborting a completed request is a no-op. */
+function fetchT(url, opts) {
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), 12000);
+  return fetch(url, { ...(opts || {}), signal: ctl.signal });
+}
 async function fetchMetars(stations) {
   const ids = stations.map(s => svcId(s.id));
   let raws = [];
   try {
-    const r = await fetch("https://metar.vatsim.net/" + ids.join(","), { cache: "no-store" });
+    const r = await fetchT("https://metar.vatsim.net/" + ids.join(","), { cache: "no-store" });
     if (!r.ok) throw new Error("metar http " + r.status);
     raws = (await r.text()).split("\n").map(s => s.trim()).filter(Boolean);
     if (!raws.length) throw new Error("metar empty");
@@ -519,7 +544,7 @@ async function fetchMetars(stations) {
     raws = [];
     await Promise.all(stations.slice(0, 6).map(async s => {
       try {
-        const r = await fetch("https://api.weather.gov/stations/" + svcId(s.id) + "/observations/latest",
+        const r = await fetchT("https://api.weather.gov/stations/" + svcId(s.id) + "/observations/latest",
           { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
         if (!r.ok) return;
         const j = await r.json();
@@ -548,13 +573,13 @@ async function fetchMetars(stations) {
 }
 async function fetchTafOne(station) {
   const loc = station.id.replace(/^K/, "");
-  const listR = await fetch("https://api.weather.gov/products/types/TAF/locations/" + loc,
+  const listR = await fetchT("https://api.weather.gov/products/types/TAF/locations/" + loc,
     { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
   if (!listR.ok) return false;
   const list = await listR.json();
   const first = list && list["@graph"] && list["@graph"][0];
   if (!first) return false;
-  const prodR = await fetch(first["@id"], { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
+  const prodR = await fetchT(first["@id"], { headers: { "Accept": "application/geo+json" }, cache: "no-store" });
   if (!prodR.ok) return false;
   const prod = await prodR.json();
   const text = (prod.productText || "").replace(/\s+/g, " ");
@@ -566,10 +591,12 @@ async function fetchTafOne(station) {
   return true;
 }
 async function fetchTafs(stations) {
-  /* try the 6 nearest, keep the first 2 that actually have a TAF */
+  /* try the 6 nearest, keep the first 2 that actually have a TAF;
+     overall 20s budget so a slow TAF service can't hold up refresh */
   let found = 0;
+  const deadline = Date.now() + 20000;
   for (const s of stations.slice(0, 6)) {
-    if (found >= 2) break;
+    if (found >= 2 || Date.now() > deadline) break;
     try { if (await fetchTafOne(s)) found++; } catch (e) { /* next */ }
   }
   return found;
@@ -582,7 +609,7 @@ async function fetchWinds() {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(3) +
     "&longitude=" + lon.toFixed(3) + "&hourly=" + vars +
     "&wind_speed_unit=kn&forecast_days=2&timezone=UTC";
-  const r = await fetch(url, { cache: "no-store" });
+  const r = await fetchT(url, { cache: "no-store" });
   if (!r.ok) throw new Error("winds http " + r.status);
   const j = await r.json();
   const h = j.hourly;
@@ -606,22 +633,25 @@ async function refreshWeather(manual) {
   if (state.fetching) return;
   state.fetching = true;
   updateBanners();
-  const near = nearestStations(12);
-  const results = await Promise.allSettled([
-    fetchMetars(near),
-    fetchTafs(near),
-    fetchWinds()
-  ]);
-  state.fetching = false;
-  const metarOk = results[0].status === "fulfilled" && results[0].value > 0;
-  if (metarOk || results[2].status === "fulfilled") {
-    state.lastFetchOk = Date.now();
-    state.fetchFailed = !metarOk;
-    state.fetchCenter = { lat: state.pos.lat, lon: state.pos.lon,
-      idsKey: near.slice(0, 6).map(s => s.id).join(",") };
-    saveCache();
-  } else {
-    state.fetchFailed = true;
+  try {
+    const near = nearestStations(12);
+    const results = await Promise.allSettled([
+      fetchMetars(near),
+      fetchTafs(near),
+      fetchWinds()
+    ]);
+    const metarOk = results[0].status === "fulfilled" && results[0].value > 0;
+    if (metarOk || results[2].status === "fulfilled") {
+      state.lastFetchOk = Date.now();
+      state.fetchFailed = !metarOk;
+      state.fetchCenter = { lat: state.pos.lat, lon: state.pos.lon,
+        idsKey: near.slice(0, 6).map(s => s.id).join(",") };
+      saveCache();
+    } else {
+      state.fetchFailed = true;
+    }
+  } finally {
+    state.fetching = false;   /* always reset — never wedge refresh */
   }
   render(false);
 }
@@ -630,10 +660,14 @@ let lastAutoFetch = 0;
 function maybeRefetchForPosition() {
   if (state.fetching || Date.now() - lastAutoFetch < 60000) return;
   const c = state.fetchCenter;
-  if (!c) return;
+  if (!c) {           /* no successful fetch yet — try now */
+    lastAutoFetch = Date.now();
+    refreshWeather(false);
+    return;
+  }
   const moved = havNM(c.lat, c.lon, state.pos.lat, state.pos.lon);
   const idsKey = nearestStations(6).map(s => s.id).join(",");
-  if (moved > 25 || idsKey !== c.idsKey) {
+  if (moved > 10 || idsKey !== c.idsKey) {
     lastAutoFetch = Date.now();
     refreshWeather(false);
   }
@@ -718,8 +752,11 @@ function screenHome() {
   const near = nearestStations(12);
   const demo = state.mode === "demo-manual";
   let html = '<div class="posline"><span class="lab">' +
-    (state.mode === "live" ? "Your position — updating live" :
-     state.mode === "wait" ? "Locating — showing Salinas until GPS locks" :
+    (state.mode === "live"
+       ? (fixAgeMs() > 90000
+           ? "Last known position — GPS STALE, fix " + fmtFixAge() + " old"
+           : "Your position — updating live")
+     : state.mode === "wait" ? "Locating — showing Salinas until GPS locks" :
      "Demo position") + "</span>" + posSummary() + "</div>";
   html += nearestCard(near[0]);
   html += '<div class="secttl">Next nearest</div>';
@@ -966,19 +1003,33 @@ function render(scroll) {
 }
 function updateBanners() {
   if (state.mode === "live") {
-    const staleFix = state.pos.ts && Date.now() - state.pos.ts > 30000;
-    $pill.textContent = staleFix ? "GPS STALE" : "GPS LIVE";
-    $pill.className = staleFix ? "demo" : "";
+    /* a live fix older than 90s is NOT current position — say so loudly
+       and keep the last fix (never silently fall back to Salinas demo) */
+    const ageMs = fixAgeMs();
+    if (ageMs > 90000) {
+      $pill.textContent = "GPS STALE " + fmtFixAge();
+      $pill.className = "stale";
+      $gpsBanner.textContent = "GPS STALE — last fix " + fmtFixAge() +
+        " ago. Nearest airports may be wrong." +
+        (ageMs > 300000 ? " Position shown is NOT current." : "");
+      $gpsBanner.className = "banner on";
+    } else {
+      $pill.textContent = "GPS LIVE";
+      $pill.className = "";
+      $gpsBanner.className = "banner";
+    }
     $demoBanner.className = "banner";
   } else if (state.mode === "wait") {
     $pill.textContent = "GPS…"; $pill.className = "wait";
     $demoBanner.className = "banner";
+    $gpsBanner.className = "banner";
   } else {
     $pill.textContent = "DEMO"; $pill.className = "demo";
     $demoBanner.textContent = state.mode === "demo-manual"
       ? "DEMO — Salinas, CA (manual). Toggle Demo off for live GPS."
       : "DEMO — no GPS fix. Showing Salinas, CA (KSNS).";
     $demoBanner.className = "banner on";
+    $gpsBanner.className = "banner";
   }
   if (state.fetchFailed && state.lastFetchOk) {
     $staleBanner.textContent = "STALE — last update " + fmtClock(state.lastFetchOk) +
@@ -1052,6 +1103,7 @@ function toggleDemo() {
       state.mode = "wait";
       startGpsWait();
     }
+    requestFixNow();   /* don't sit on a stale liveFix after leaving demo */
   } else {
     state.mode = "demo-manual";
     state.pos = { lat: DEMO_POS.lat, lon: DEMO_POS.lon, altFt: null, gsKt: null, track: null, ts: 0 };
@@ -1081,6 +1133,7 @@ function onFix(p) {
     ts: p.timestamp || Date.now()
   };
   state.liveFix = fix;
+  state.gpsError = null;
   if (state.mode === "demo-manual") return;
   const wasWait = state.mode !== "live";
   state.mode = "live";
@@ -1089,13 +1142,52 @@ function onFix(p) {
   else maybeRefetchForPosition();
   render(false);
 }
-function onGpsError() {
+function onGpsError(err) {
+  state.gpsError = { code: err && err.code, at: Date.now() };
   if (state.mode === "wait") {
     clearTimeout(gpsWaitTimer);
     state.mode = "demo-auto";
     render(false);
+  } else if (state.mode === "live") {
+    /* keep last fix, but surface staleness via banner/pill right away —
+       never silently keep showing an old position as current */
+    render(false);
   }
 }
+
+/* watch management + stall recovery. The glasses display sleeping can
+   suspend watchPosition callbacks, so on return to foreground we force a
+   fresh one-shot fix and restart the watch. */
+let watchId = null;
+function startWatch() {
+  if (!navigator.geolocation) return;
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(onFix, onGpsError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function requestFixNow() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(onFix, onGpsError,
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+}
+let lastRecover = 0;
+function recoverGps() {
+  if (Date.now() - lastRecover < 5000) return;  /* focus+visibility double-fire */
+  lastRecover = Date.now();
+  requestFixNow();
+  startWatch();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    recoverGps();
+    render(false);   /* refresh fix-age banner/pill immediately */
+  }
+});
+window.addEventListener("focus", recoverGps);
+/* stall-breaker: if no fresh fix for 60s, force a one-shot request */
+setInterval(() => {
+  if (state.mode !== "demo-manual" && fixAgeMs() > 60000) requestFixNow();
+}, 60000);
 
 /* ================= init ================= */
 loadCache();
@@ -1103,14 +1195,13 @@ render(false);
 refreshWeather(false);
 if (navigator.geolocation) {
   startGpsWait();
-  navigator.geolocation.watchPosition(onFix, onGpsError,
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  startWatch();
 } else {
   state.mode = "demo-auto";
   render(false);
 }
 setInterval(() => refreshWeather(false), 10 * 60 * 1000);   /* auto-refresh 10 min */
-setInterval(() => render(false), 30000);                    /* ages + GPS stale pill */
+setInterval(() => render(false), 15000);                    /* ages + GPS stale banner/pill */
 </script>
 </body>
 </html>

@@ -14,24 +14,34 @@
     padding: 22px 20px 16px;
     overflow: hidden;
   }
-  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; flex: none; }
   h1 { font-size: 26px; font-weight: 700; letter-spacing: .4px; }
   h1 .tail { color: #6cb2ff; }
   #clock { font-size: 20px; color: #9fb3c8; font-variant-numeric: tabular-nums; }
-  #date { font-size: 14px; color: #9fb3c8; margin-bottom: 14px; }
+  #date { font-size: 14px; color: #9fb3c8; margin-bottom: 10px; flex: none; }
+  #list {
+    flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: none;
+    padding: 4px 2px 8px;
+    scroll-behavior: smooth;
+  }
+  #list::-webkit-scrollbar { display: none; }
   .group { font-size: 13px; letter-spacing: 2.5px; color: #7d90a8; margin: 12px 2px 8px; font-weight: 600; }
+  .group:first-child { margin-top: 2px; }
   .item {
     display: block; width: 100%; text-align: left;
     background: #101623; color: #f2f5fa;
     border: 2px solid #22304a; border-radius: 14px;
     padding: 13px 16px; margin-bottom: 9px;
     cursor: pointer; outline: none;
+    scroll-margin: 70px 0;
   }
   .item .name { font-size: 21px; font-weight: 650; line-height: 1.15; }
   .item .desc { font-size: 14px; color: #9fb3c8; margin-top: 2px; line-height: 1.25; }
   .item.focused { border-color: #6cb2ff; background: #16233c; box-shadow: 0 0 0 2px #6cb2ff inset; }
   .item:active { background: #1c2c4d; }
-  footer { margin-top: auto; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
+  footer { flex: none; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
 </style>
 </head>
 <body>
@@ -41,51 +51,64 @@
   </header>
   <div id="date"></div>
 
-  <div class="group">FLYING</div>
-  <button class="item" data-href="airspace.html">
-    <div class="name">Airspace &amp; Emergency</div>
-    <div class="desc">Live airspace, VFR minimums, nearest airports, POH checklists</div>
-  </button>
-  <button class="item" data-href="weather.html">
-    <div class="name">Weather Mini</div>
-    <div class="desc">Nearest METAR / TAF, winds aloft, density altitude</div>
-  </button>
-  <button class="item" data-href="flight-companion.html">
-    <div class="name">Flight Companion</div>
-    <div class="desc">Preflight checklist, Hobbs timer, maintenance card</div>
-  </button>
-  <button class="item" data-href="g5.html">
-    <div class="name">G5 Flight Display</div>
-    <div class="desc">GPS altitude, groundspeed, heading, attitude</div>
-  </button>
+  <div id="list">
+    <div class="group">FLYING</div>
+    <button class="item" data-href="airspace.html">
+      <div class="name">Airspace &amp; Emergency</div>
+      <div class="desc">Live airspace, VFR minimums, nearest airports, POH checklists</div>
+    </button>
+    <button class="item" data-href="weather.html">
+      <div class="name">Weather Mini</div>
+      <div class="desc">Nearest METAR / TAF, winds aloft, density altitude</div>
+    </button>
+    <button class="item" data-href="ifr.html">
+      <div class="name">IFR Approaches</div>
+      <div class="desc">Nearest approaches, plates, frequencies, minimums</div>
+    </button>
+    <button class="item" data-href="flight-companion.html">
+      <div class="name">Flight Companion</div>
+      <div class="desc">Preflight checklist, Hobbs timer, maintenance card</div>
+    </button>
+    <button class="item" data-href="g5.html">
+      <div class="name">G5 Flight Display</div>
+      <div class="desc">GPS altitude, groundspeed, heading, attitude</div>
+    </button>
 
-  <div class="group">WORK</div>
-  <button class="item" data-href="lease-programs.html">
-    <div class="name">Mercedes Lease Programs</div>
-    <div class="desc">December 2026 MBFS programs, residuals, lease calculator</div>
-  </button>
-  <button class="item" data-href="mercedes.html">
-    <div class="name">Mercedes Spec Finder</div>
-    <div class="desc">66 models — engine, horsepower, torque, compare</div>
-  </button>
+    <div class="group">WORK</div>
+    <button class="item" data-href="lease-programs.html">
+      <div class="name">Mercedes Lease Programs</div>
+      <div class="desc">December 2026 MBFS programs, residuals, lease calculator</div>
+    </button>
+    <button class="item" data-href="mercedes.html">
+      <div class="name">Mercedes Spec Finder</div>
+      <div class="desc">66 models — engine, horsepower, torque, compare</div>
+    </button>
 
-  <div class="group">MEDIA</div>
-  <button class="item" data-href="https://m.youtube.com">
-    <div class="name">YouTube</div>
-    <div class="desc">Mobile YouTube — video playback on glasses is a test-it-and-see</div>
-  </button>
+    <div class="group">MEDIA</div>
+    <button class="item" data-href="https://m.youtube.com">
+      <div class="name">YouTube</div>
+      <div class="desc">Mobile YouTube — video playback on glasses is a test-it-and-see</div>
+    </button>
+  </div>
 
   <footer>Up / Down to choose · Enter to open · Back returns here</footer>
 
 <script>
+  var list = document.getElementById('list');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var idx = 0;
-  function paint() {
+  function paint(scroll) {
     items.forEach(function (el, i) { el.classList.toggle('focused', i === idx); });
+    if (scroll) {
+      var el = items[idx];
+      /* keep the selected row fully visible, centered when possible */
+      var target = el.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
+      list.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+    }
   }
   function move(d) {
     idx = (idx + d + items.length) % items.length;
-    paint();
+    paint(true);
   }
   function open() {
     var href = items[idx].getAttribute('data-href');
@@ -97,10 +120,10 @@
     else if (e.key === 'Enter' || e.key === ' ') { open(); e.preventDefault(); }
   });
   items.forEach(function (el, i) {
-    el.addEventListener('click', function () { idx = i; paint(); open(); });
-    el.addEventListener('focus', function () { idx = i; paint(); });
+    el.addEventListener('click', function () { idx = i; paint(true); open(); });
+    el.addEventListener('focus', function () { idx = i; paint(true); });
   });
-  paint();
+  paint(false);
 
   function tick() {
     var now = new Date();
