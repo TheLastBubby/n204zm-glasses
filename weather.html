@@ -631,6 +631,7 @@ async function fetchWinds() {
 }
 async function refreshWeather(manual) {
   if (state.fetching) return;
+  if (state.mode === "wait") return; /* wait for GPS; no Salinas default */
   state.fetching = true;
   updateBanners();
   try {
@@ -1120,8 +1121,9 @@ function startGpsWait() {
     if (state.mode === "wait") {
       state.mode = "demo-auto";
       render(false);
+      refreshWeather(false);
     }
-  }, 8000);
+  }, 30000); /* GPS-first: 30 s acquiring before Salinas DEMO */
 }
 function onFix(p) {
   const c = p.coords;
@@ -1144,10 +1146,13 @@ function onFix(p) {
 }
 function onGpsError(err) {
   state.gpsError = { code: err && err.code, at: Date.now() };
-  if (state.mode === "wait") {
+  if (state.mode === "wait" && err && err.code === 1) {
     clearTimeout(gpsWaitTimer);
     state.mode = "demo-auto";
     render(false);
+    refreshWeather(false);
+  } else if (state.mode === "wait") {
+    render(false); /* timeout/unavailable: keep acquiring, banner shows status */
   } else if (state.mode === "live") {
     /* keep last fix, but surface staleness via banner/pill right away —
        never silently keep showing an old position as current */
@@ -1188,6 +1193,11 @@ window.addEventListener("focus", recoverGps);
 setInterval(() => {
   if (state.mode !== "demo-manual" && fixAgeMs() > 60000) requestFixNow();
 }, 60000);
+/* GPS-first retry: actively request fixes until live (demo-auto included,
+   so a late fix switches off Salinas automatically) */
+setInterval(() => {
+  if (state.mode === "wait" || state.mode === "demo-auto") requestFixNow();
+}, 8000);
 
 /* ================= init ================= */
 loadCache();

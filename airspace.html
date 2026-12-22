@@ -576,7 +576,7 @@ function startDemo(manual) {
 function toggleDemo() {
   if (state.mode === 'demo-manual' || state.mode === 'demo-auto') {
     state.mode = 'wait'; state.pos = state.lastFix;
-    setTimeout(() => { if (state.mode === 'wait') startDemo(false); }, 8000);
+    setTimeout(() => { if (state.mode === 'wait') startDemo(false); }, 30000); /* GPS-first */
     refresh(true);
   } else {
     demoReset(); startDemo(true);
@@ -587,7 +587,14 @@ function startGps() {
   if (!navigator.geolocation) { startDemo(false); return; }
   gpsWatch = navigator.geolocation.watchPosition(onFix, onGpsErr,
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
-  setTimeout(() => { if (state.mode === 'wait') startDemo(false); }, 8000);
+  navigator.geolocation.getCurrentPosition(onFix, onGpsErr,
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
+  setInterval(() => {
+    if ((state.mode === 'wait' || state.mode === 'demo-auto') && navigator.geolocation)
+      navigator.geolocation.getCurrentPosition(onFix, onGpsErr,
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
+  }, 8000);
+  setTimeout(() => { if (state.mode === 'wait') startDemo(false); }, 30000); /* GPS-first */
 }
 function onFix(p) {
   const c = p.coords;
@@ -610,8 +617,9 @@ function onFix(p) {
     refresh(false);
   }
 }
-function onGpsErr() {
-  if (state.mode === 'wait') startDemo(false);
+function onGpsErr(err) {
+  /* only permission denial goes DEMO immediately; timeouts keep acquiring */
+  if (state.mode === 'wait' && err && err.code === 1) startDemo(false);
 }
 /* Derived data for current position */
 function computeDerived() {

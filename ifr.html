@@ -258,7 +258,7 @@ function renderAbout() {
       'those rows show the plate only. Frequencies come from OurAirports and can be stale — confirm in the Chart Supplement. ' +
       'Bearings are true. Copter approaches are excluded.</div>' +
     '<div class="row"><span class="lbl">GPS</span><br>Nearest list uses live GPS when available. ' +
-      'Without a fix after 8 seconds it falls back to DEMO at KSNS Salinas, labeled on screen.</div>' +
+      'It waits up to 30 seconds for a GPS fix before falling back to DEMO at KSNS Salinas, labeled on screen, and keeps retrying GPS after that.</div>' +
     '</div>';
 }
 
@@ -422,7 +422,8 @@ function updateGpsUi() {
     $banner.className = "banner on";
   } else {
     $pill.textContent = "GPS…"; $pill.className = "";
-    $banner.className = "banner";
+    $banner.textContent = "Acquiring GPS — nearest airports will center on your location.";
+    $banner.className = "banner on";
   }
   $pill.id = "gpspill";
 }
@@ -442,20 +443,26 @@ function maybeRerenderHome() {
 }
 let gpsTimer = setTimeout(() => {
   if (state.mode === "wait") { state.mode = "demo"; maybeRerenderHome(); }
-}, 8000);
+}, 30000); /* GPS-first: 30 s acquiring before Salinas DEMO */
 if (navigator.geolocation) {
-  navigator.geolocation.watchPosition(
-    p => {
-      clearTimeout(gpsTimer);
-      state.mode = "live";
-      state.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
-      maybeRerenderHome();
-    },
-    () => {
-      if (state.mode === "wait") { state.mode = "demo"; maybeRerenderHome(); }
-    },
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
-  );
+  const onFix = p => {
+    clearTimeout(gpsTimer);
+    state.mode = "live";
+    state.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+    maybeRerenderHome();
+  };
+  const onErr = err => {
+    if (state.mode === "wait" && err && err.code === 1) {
+      state.mode = "demo"; maybeRerenderHome();
+    } /* timeouts keep acquiring */
+  };
+  const opts = { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 };
+  navigator.geolocation.watchPosition(onFix, onErr, opts);
+  navigator.geolocation.getCurrentPosition(onFix, onErr, opts);
+  setInterval(() => {
+    if (state.mode !== "live")
+      navigator.geolocation.getCurrentPosition(onFix, onErr, opts);
+  }, 8000);
 } else {
   state.mode = "demo";
 }
