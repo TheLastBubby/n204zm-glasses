@@ -571,8 +571,8 @@ function setHeading(deg, src) {
   if (currentScreen().name === "map") drawMap();
 }
 function onOrient(e) {
-  if (typeof e.webkitCompassHeading === "number") setHeading(e.webkitCompassHeading, "compass");
-  else if (e.absolute && typeof e.alpha === "number") setHeading(360 - e.alpha, "compass");
+  if (typeof e.webkitCompassHeading === "number") setHeading(360 - e.webkitCompassHeading, "compass"); /* glasses heading mirrored — inverted Dec 24 per Samuel test */
+  else if (e.absolute && typeof e.alpha === "number") setHeading(e.alpha, "compass");
   if (typeof e.beta === "number") {
     /* beta ~90 when device upright facing horizon; pitch up positive.
        Glasses IMU sign untested on hardware — flip here if inverted. */
@@ -684,7 +684,8 @@ function drawMap() {
     ctx.restore();
     const id = t.callsign || t.reg || t.hex;
     const altTxt = t.altFt != null ? " " + Math.round(t.altFt / 100) : "";
-    const label = id + altTxt + " · " + t.rangeNm.toFixed(1) + "NM";
+    const vsArrow = t.vRate != null && Math.abs(t.vRate) >= 300 ? (t.vRate > 0 ? " ↑" : " ↓") : "";
+    const label = id + altTxt + vsArrow + " · " + t.rangeNm.toFixed(1) + "NM";
     ctx.font = "600 13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
     const w = ctx.measureText(label).width;
     ctx.fillStyle = "rgba(5,10,20,0.72)";
@@ -734,11 +735,21 @@ if (navigator.geolocation) {
   const opts = { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 };
   navigator.geolocation.watchPosition(onFix, onGpsError, opts);
   navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
-  /* active retry while not live: some webviews only deliver on request */
+  /* active retry: some webviews only deliver on request, and the watch can
+     stall after going live (Samuel, Dec 24) — force a fresh fix whenever
+     the last one is >20 s old, live or not */
   setInterval(() => {
-    if (state.mode !== "live" && navigator.geolocation)
-      navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
+    if (!navigator.geolocation || document.hidden) return;
+    const stale = !state.lastFixAt || Date.now() - state.lastFixAt > 20000;
+    if (state.mode !== "live" || stale)
+      navigator.geolocation.getCurrentPosition(onFix, onGpsError,
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
   }, 8000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && navigator.geolocation)
+      navigator.geolocation.getCurrentPosition(onFix, onGpsError,
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
+  });
 } else {
   state.mode = "demo";
 }
