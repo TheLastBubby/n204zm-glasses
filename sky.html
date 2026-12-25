@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N204ZM · Sky Traffic</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #05070c; color: #f2f5fa;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+    padding: 20px 20px 14px;
+    overflow: hidden;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex: none; }
+  h1 { font-size: 25px; font-weight: 700; letter-spacing: .4px; }
+  h1 .tail { color: #6cb2ff; }
+  #gpspill {
+    font-size: 13px; font-weight: 700; letter-spacing: 1.5px;
+    padding: 3px 10px; border-radius: 999px; border: 2px solid #22304a; color: #9fb3c8;
+    white-space: nowrap;
+  }
+  #gpspill.live { color: #39d98a; border-color: #1e5c3d; }
+  #gpspill.demo { color: #ffb02e; border-color: #6b4d12; }
+  #gpspill.stale { color: #ff6b61; border-color: #7a2222; }
+  #sub { font-size: 14px; color: #9fb3c8; margin: 4px 0 8px; flex: none; }
+  #sub b { color: #d7e3f2; }
+  #sub .red { color: #ff6b61; font-weight: 700; }
+  #sub .amber { color: #ffb02e; font-weight: 700; }
+  .banner {
+    display: none; flex: none;
+    border-radius: 12px; padding: 9px 13px; font-size: 15px; font-weight: 600;
+    margin-bottom: 10px; line-height: 1.35;
+  }
+  .banner.on { display: block; }
+  #demobanner { background: #2a1e05; border: 2px solid #6b4d12; color: #ffd27a; }
+  #gpsbanner { background: #2a0d0d; border: 2px solid #7a2222; color: #ffb3b3; }
+  #databanner { background: #2a0d0d; border: 2px solid #7a2222; color: #ffb3b3; }
+  #list {
+    flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    scrollbar-width: none;
+    padding: 4px 2px 8px;
+    scroll-behavior: smooth;
+  }
+  #list::-webkit-scrollbar { display: none; }
+  .item {
+    display: block; width: 100%; text-align: left;
+    background: #101623; color: #f2f5fa;
+    border: 2px solid #22304a; border-radius: 14px;
+    padding: 12px 15px; margin-bottom: 9px;
+    cursor: pointer; outline: none;
+    scroll-margin: 70px 0;
+    font-family: inherit;
+  }
+  .item .name { font-size: 20px; font-weight: 650; line-height: 1.15; }
+  .item .name .ident { color: #6cb2ff; }
+  .item .name .rng { color: #d7e3f2; }
+  .item .desc { font-size: 14px; color: #9fb3c8; margin-top: 3px; line-height: 1.3; }
+  .item .desc b { color: #d7e3f2; font-weight: 650; }
+  .item.focused { border-color: #6cb2ff; background: #16233c; box-shadow: 0 0 0 2px #6cb2ff inset; }
+  .item:active { background: #1c2c4d; }
+  .item.back .name { color: #9fb3c8; font-size: 18px; }
+  .item.threat-red { border-color: #a02c22; background: #2a0f0d; }
+  .item.threat-red .name .ident { color: #ff6b61; }
+  .item.threat-red.focused { border-color: #ff6b61; box-shadow: 0 0 0 2px #ff6b61 inset; }
+  .item.threat-amber { border-color: #8a5f14; background: #241a06; }
+  .item.threat-amber .name .ident { color: #ffb02e; }
+  .item.threat-amber.focused { border-color: #ffb02e; box-shadow: 0 0 0 2px #ffb02e inset; }
+  .info {
+    background: #0b101c; border: 2px solid #1a2740; border-radius: 14px;
+    padding: 13px 15px; margin-bottom: 10px;
+  }
+  .info .big { font-size: 23px; font-weight: 700; line-height: 1.15; }
+  .info .big .ident { color: #6cb2ff; }
+  .info .row { font-size: 16px; color: #c4d2e4; margin-top: 6px; line-height: 1.35; }
+  .info .row b { color: #f2f5fa; }
+  .info .lbl { color: #7d90a8; font-size: 13px; letter-spacing: 1.5px; font-weight: 600; }
+  .warn {
+    background: #2a0d0d; border: 2px solid #7a2222; color: #ffb3b3;
+    border-radius: 12px; padding: 11px 13px; font-size: 16px; font-weight: 700;
+    margin-bottom: 10px; line-height: 1.35;
+  }
+  .empty {
+    background: #0b101c; border: 2px solid #1a2740; border-radius: 14px;
+    padding: 18px 15px; margin-bottom: 10px;
+    font-size: 17px; color: #c4d2e4; line-height: 1.4; text-align: center;
+  }
+  #mapwrap { flex: none; margin-bottom: 10px; }
+  #map { display: block; width: 100%; height: 300px; background: #070b14;
+    border: 2px solid #22304a; border-radius: 14px; }
+  #maplbl { font-size: 14px; color: #9fb3c8; text-align: center; margin-top: 5px; }
+  #maplbl b { color: #d7e3f2; }
+  .item.compact { padding: 8px 15px; margin-bottom: 7px; }
+  .item.compact .name { font-size: 18px; }
+  .item.compact .desc { display: none; }
+  footer { flex: none; font-size: 13px; color: #62748c; text-align: center; padding-top: 10px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span class="tail">N204ZM</span> · Sky</h1>
+    <div id="gpspill">GPS…</div>
+  </header>
+  <div id="sub"></div>
+  <div id="demobanner" class="banner"></div>
+  <div id="gpsbanner" class="banner"></div>
+  <div id="databanner" class="banner"></div>
+  <div id="list"></div>
+  <footer id="foot">Up / Down move · Left / Right jump 5 · Enter open · Backspace back</footer>
+
+<script>
+"use strict";
+/* N204ZM Traffic — internet ADS-B around GPS position. Built Dec 22, 2026.
+   Data: adsb.fi open data (primary) and adsb.lol (fallback), fetched through
+   the allorigins relay because neither API sends CORS headers a browser can
+   use (verified Dec 22, 2026; airplanes.live and OpenSky are key/origin
+   gated). Direct fetch is last resort in case CORS appears upstream.
+   Advisory only — see About screen. */
+
+const DEMO_POS = { lat: 36.6628, lon: -121.6063 }; /* KSNS Salinas */
+const RANGES = [10, 25, 40];
+const POLL_MS = 10000;
+const FETCH_TIMEOUT_MS = 14000; /* public relays can be slow */
+const WORKER_URL = "https://n204zm-traffic.siebacca.workers.dev";
+/* Samuel's own Cloudflare Worker relay (deployed Dec 22, 2026, v3:
+   Flightradar24 feed first because adsb.fi/adsb.lol/OpenSky block
+   Cloudflare edge IPs). Primary source; public relays are backup. */
+const GPS_STALE_MS = 90000;
+
+const state = {
+  mode: "wait", /* wait | live | demo */
+  pos: { lat: DEMO_POS.lat, lon: DEMO_POS.lon },
+  ownAltFt: null, ownGsKt: null, ownTrack: null,
+  lastFixAt: 0,
+  rangeNm: 25,
+  targets: [],        /* normalized + computed, sorted by range */
+  dataAt: 0,          /* ms epoch of last successful fetch */
+  dataSource: null,   /* label of source that last succeeded */
+  fetchError: null,   /* string when last cycle failed entirely */
+  fetching: false,
+  gpsError: null,
+  heading: null,      /* deg, direction user is looking (compass) */
+  pitch: 0,           /* deg, head pitch up positive */
+  pitchSrc: null,
+  headingSrc: null,   /* compass | track | north */
+  stack: [{ name: "map", focus: 0 }],
+};
+let rowActions = [];
+
+const $list = document.getElementById("list");
+const $sub = document.getElementById("sub");
+const $pill = document.getElementById("gpspill");
+const $demo = document.getElementById("demobanner");
+const $gpsb = document.getElementById("gpsbanner");
+const $datab = document.getElementById("databanner");
+
+/* ================= geo helpers ================= */
+function distNm(lat1, lon1, lat2, lon2) {
+  const R = 3440.065, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180, dL = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dL) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dL);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const CARDINALS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+function cardinal(deg) { return CARDINALS[Math.round(deg / 22.5) % 16]; }
+function clockPos(relBrg) {
+  const h = Math.round(relBrg / 30) % 12;
+  return (h === 0 ? 12 : h) + " o'clock";
+}
+function fmtInt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ================= data sources ================= */
+function relayA(url) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(url); }
+function relayB(url) { return "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url); }
+function sources(lat, lon, nm) {
+  const fi = "https://opendata.adsb.fi/api/v2/lat/" + lat.toFixed(4) +
+             "/lon/" + lon.toFixed(4) + "/dist/" + nm;
+  const lol = "https://api.adsb.lol/v2/lat/" + lat.toFixed(4) +
+              "/lon/" + lon.toFixed(4) + "/dist/" + nm;
+  const list = [];
+  if (WORKER_URL) list.push({ label: "own relay",
+    url: WORKER_URL + "/v2/point/" + lat.toFixed(4) + "/" + lon.toFixed(4) + "/" + nm });
+  list.push(
+    { label: "adsb.fi", url: relayA(fi) },
+    { label: "adsb.fi", url: relayB(fi) },
+    { label: "adsb.lol", url: relayA(lol) },
+    { label: "adsb.fi direct", url: fi }
+  );
+  return list;
+}
+function fetchJson(url) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  return fetch(url, { signal: ctl.signal, cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .finally(() => clearTimeout(t));
+}
+/* readsb-style record (adsb.fi "aircraft", adsb.lol "ac") -> internal model */
+function normalize(ac) {
+  const ground = ac.alt_baro === "ground" || ac.alt_baro === 0;
+  /* FR24 via own relay reports altitude 0 for ground traffic */
+  const alt = ground ? null
+    : (typeof ac.alt_baro === "number" ? ac.alt_baro
+    : (typeof ac.alt_geom === "number" ? ac.alt_geom : null));
+  return {
+    hex: (ac.hex || "").toUpperCase(),
+    callsign: (ac.flight || "").trim() || null,
+    reg: ac.r || null,
+    type: ac.t || null,
+    desc: ac.desc || null,
+    lat: typeof ac.lat === "number" ? ac.lat : null,
+    lon: typeof ac.lon === "number" ? ac.lon : null,
+    altFt: alt,
+    ground: ground,
+    gsKt: typeof ac.gs === "number" ? ac.gs : null,
+    track: typeof ac.track === "number" ? ac.track : null,
+    vRate: typeof ac.baro_rate === "number" ? ac.baro_rate
+         : (typeof ac.geom_rate === "number" ? ac.geom_rate : null),
+    squawk: ac.squawk || null,
+    seenPosSec: typeof ac.seen_pos === "number" ? ac.seen_pos
+              : (typeof ac.seen === "number" ? ac.seen : null),
+  };
+}
+function computeTargets(list) {
+  const out = [];
+  for (const t of list) {
+    if (t.lat == null || t.lon == null) continue;
+    if (t.callsign === "N204ZM" || t.reg === "N204ZM") continue; /* own ship */
+    t.rangeNm = distNm(state.pos.lat, state.pos.lon, t.lat, t.lon);
+    if (t.rangeNm > state.rangeNm + 0.5) continue;
+    if (t.ground && t.rangeNm > 5) continue; /* pattern traffic only */
+    t.bearing = bearingDeg(state.pos.lat, state.pos.lon, t.lat, t.lon);
+    t.relAlt = (t.altFt != null && state.ownAltFt != null) ? t.altFt - state.ownAltFt : null;
+    t.threat = threatLevel(t);
+    out.push(t);
+  }
+  out.sort((a, b) => a.rangeNm - b.rangeNm);
+  return out;
+}
+function threatLevel(t) {
+  if (t.ground) return null;
+  const rel = t.relAlt == null ? null : Math.abs(t.relAlt);
+  if (t.rangeNm <= 3 && (rel == null || rel <= 1000)) return "red";
+  if (t.rangeNm <= 5 && (rel == null || rel <= 1500)) return "amber";
+  return null;
+}
+
+let pollTimer = null;
+function schedulePoll(ms) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, ms);
+}
+function poll() {
+  if (state.mode === "wait") { schedulePoll(1000); return; } /* no Salinas default while acquiring GPS */
+  if (document.hidden || state.fetching) { schedulePoll(POLL_MS); return; }
+  state.fetching = true;
+  updateSub();
+  const chain = sources(state.pos.lat, state.pos.lon, state.rangeNm);
+  /* Race all sources in parallel — public relays are flaky/slow, first
+     valid response wins. */
+  let settled = false, failures = 0;
+  chain.forEach(src => {
+    fetchJson(src.url).then(data => {
+      const raw = data.aircraft || data.ac;
+      if (!Array.isArray(raw)) throw new Error("bad shape");
+      if (settled) return;
+      settled = true;
+      state.targets = computeTargets(raw.map(normalize));
+      state.dataAt = Date.now();
+      state.dataSource = src.label;
+      state.fetchError = null;
+      state.fetching = false;
+      render(false);
+      schedulePoll(POLL_MS);
+    }).catch(() => {
+      failures++;
+      if (!settled && failures >= chain.length) {
+        settled = true;
+        state.fetching = false;
+        state.fetchError = "all sources failed";
+        render(false);
+        schedulePoll(POLL_MS);
+      }
+    });
+  });
+}
+
+/* ================= rendering ================= */
+function currentScreen() { return state.stack[state.stack.length - 1]; }
+function dataAgeSec() { return state.dataAt ? Math.floor((Date.now() - state.dataAt) / 1000) : null; }
+
+function updateGpsUi() {
+  const fixAge = state.lastFixAt ? Date.now() - state.lastFixAt : null;
+  if (state.mode === "live" && fixAge != null && fixAge > GPS_STALE_MS) {
+    $pill.textContent = "GPS STALE " + Math.floor(fixAge / 60000) + "m";
+    $pill.className = "stale";
+    $gpsb.textContent = "GPS STALE — last fix " + Math.floor(fixAge / 1000) +
+      "s ago. Ranges/bearings are from that old position.";
+    $gpsb.className = "banner on";
+    $demo.className = "banner";
+  } else if (state.mode === "live") {
+    $pill.textContent = "GPS LIVE"; $pill.className = "live";
+    $gpsb.className = "banner"; $demo.className = "banner";
+  } else if (state.mode === "wait") {
+    $pill.textContent = "GPS…"; $pill.className = "";
+    $demo.textContent = "Acquiring GPS — traffic will center on your location." +
+      (state.gpsError ? " (" + state.gpsError + ")" : "");
+    $demo.classList.add("on");
+  } else if (state.mode === "demo") {
+    $pill.textContent = "DEMO"; $pill.className = "demo";
+    $demo.textContent = "DEMO — no GPS fix. Traffic is around Salinas, CA (KSNS).";
+    $demo.className = "banner on";
+    $gpsb.className = "banner";
+  } else {
+    $pill.textContent = "GPS…"; $pill.className = "";
+    $demo.className = "banner"; $gpsb.className = "banner";
+  }
+  $pill.id = "gpspill";
+}
+function updateSub() {
+  const reds = state.targets.filter(t => t.threat === "red").length;
+  const ambers = state.targets.filter(t => t.threat === "amber").length;
+  const age = dataAgeSec();
+  let s = "<b>" + state.targets.length + "</b> targets · " + state.rangeNm + " NM";
+  if (reds) s += " · <span class='red'>" + reds + " close</span>";
+  if (ambers) s += " · <span class='amber'>" + ambers + " near</span>";
+  if (state.fetching) s += " · updating…";
+  else if (age != null) s += " · data " + age + "s old";
+  else s += " · loading…";
+  if (state.dataSource) s += " · " + esc(state.dataSource);
+  $sub.innerHTML = s;
+  if (state.fetchError && state.dataAt) {
+    $datab.textContent = "STALE DATA — update failed, showing traffic from " +
+      dataAgeSec() + "s ago. Check phone data connection.";
+    $datab.className = "banner on";
+  } else if (state.fetchError && !state.dataAt) {
+    $datab.textContent = "NO DATA — traffic feed unreachable. Check phone data connection; retrying every 10s.";
+    $datab.className = "banner on";
+  } else {
+    $datab.className = "banner";
+  }
+}
+function targetRow(t) {
+  const id = t.callsign || t.hex || "UNKNOWN";
+  const brg = Math.round(t.bearing);
+  let clock = "";
+  if (state.ownGsKt != null && state.ownGsKt > 30 && state.ownTrack != null) {
+    clock = " · " + clockPos((t.bearing - state.ownTrack + 360) % 360);
+  }
+  let altTxt;
+  if (t.ground) altTxt = "<b>GND</b>";
+  else if (t.altFt != null) {
+    altTxt = "<b>" + fmtInt(t.altFt) + " ft</b>";
+    if (t.relAlt != null) {
+      const r = Math.round(t.relAlt / 100) * 100;
+      altTxt += " (" + (r > 0 ? "+" : r < 0 ? "−" : "±") + fmtInt(Math.abs(r)) + ")";
+    }
+  } else altTxt = "alt —";
+  let vr = "";
+  if (t.vRate != null && Math.abs(t.vRate) >= 300) vr = t.vRate > 0 ? " ↑" : " ↓";
+  const gs = t.gsKt != null ? " · " + Math.round(t.gsKt) + " kt" : "";
+  const typ = t.type ? " · " + esc(t.type) : "";
+  return {
+    id: "t:" + (t.hex || id),
+    cls: t.threat ? "threat-" + t.threat : "",
+    html: "<div class='name'><span class='ident'>" + esc(id) + "</span> " +
+      "<span class='rng'>" + t.rangeNm.toFixed(1) + " NM</span> " +
+      brg + "° " + cardinal(t.bearing) + clock + "</div>" +
+      "<div class='desc'>" + altTxt + vr + gs + typ + "</div>",
+    action: () => push({ name: "detail", hex: t.hex, focus: 0 }),
+  };
+}
+function render(scroll) {
+  updateGpsUi();
+  updateSub();
+  const scr = currentScreen();
+  const focusId = rowActions[scr.focus] && rowActions[scr.focus].id;
+  let html = "";
+  rowActions = [];
+  if (scr.name === "list") {
+    const rows = [];
+    rows.push({
+      id: "mapview", cls: "",
+      html: "<div class='name'>Sky view</div>" +
+            "<div class='desc'>Traffic where it is in the sky ahead of you</div>",
+      action: () => { state.stack = [{ name: "map", focus: 0 }]; render(false); },
+    });
+    rows.push({
+      id: "range", cls: "",
+      html: "<div class='name'>Range: <span class='ident'>" + state.rangeNm + " NM</span></div>" +
+            "<div class='desc'>Enter cycles 10 / 25 / 40 NM</div>",
+      action: cycleRange,
+    });
+    if (!state.targets.length) {
+      html += "<div class='empty'>" +
+        (state.dataAt ? "No traffic within " + state.rangeNm + " NM." +
+          "<br>Low-altitude coverage has gaps — absence here is not absence in the sky."
+          : "Loading traffic…") + "</div>";
+    }
+    state.targets.forEach(t => rows.push(targetRow(t)));
+    rows.push({
+      id: "about", cls: "",
+      html: "<div class='name'>About &amp; limits</div>" +
+            "<div class='desc'>Latency, coverage gaps, data source — read this</div>",
+      action: () => push({ name: "about", focus: 0 }),
+    });
+    rows.forEach(r => {
+      rowActions.push(r);
+      html += "<button class='item " + r.cls + "'>" + r.html + "</button>";
+    });
+  } else if (scr.name === "map") {
+    html += "<div id='mapwrap'><canvas id='map'></canvas>" +
+      "<div id='maplbl'></div></div>";
+    const rows = [
+      { id: "range", cls: "",
+        html: "<div class='name'>Range: <span class='ident'>" + state.rangeNm + " NM</span></div>" +
+              "<div class='desc'>Enter cycles 10 / 25 / 40 NM</div>",
+        action: cycleRange },
+      { id: "listview", cls: "",
+        html: "<div class='name'>List view</div>" +
+              "<div class='desc'>Nearest-first list with bearings and altitudes</div>",
+        action: () => { state.stack = [{ name: "list", focus: 0 }]; render(false); } },
+      { id: "about", cls: "",
+        html: "<div class='name'>About &amp; limits</div>" +
+              "<div class='desc'>Latency, coverage gaps, data source — read this</div>",
+        action: () => push({ name: "about", focus: 0 }) },
+    ];
+    rows.forEach(r => {
+      rowActions.push(r);
+      html += "<button class='item compact " + r.cls + "'>" + r.html + "</button>";
+    });
+  } else if (scr.name === "detail") {
+    const t = state.targets.find(x => x.hex === scr.hex);
+    if (!t) {
+      html += "<div class='empty'>Target no longer in feed.</div>";
+    } else {
+      const kv = (k, v) => "<div class='row'><span class='lbl'>" + k + "</span><br><b>" + v + "</b></div>";
+      html += "<div class='info'><div class='big'><span class='ident'>" +
+        esc(t.callsign || t.hex) + "</span>" +
+        (t.type ? " · " + esc(t.type) : "") + "</div>" +
+        (t.desc ? "<div class='row'>" + esc(t.desc) + "</div>" : "") +
+        kv("RANGE / BEARING", t.rangeNm.toFixed(1) + " NM · " + Math.round(t.bearing) +
+           "° " + cardinal(t.bearing)) +
+        kv("ALTITUDE", t.ground ? "On ground" :
+           (t.altFt != null ? fmtInt(t.altFt) + " ft" +
+             (t.relAlt != null ? " (" + (t.relAlt >= 0 ? "+" : "−") +
+               fmtInt(Math.abs(Math.round(t.relAlt))) + " vs you)" : "") : "—")) +
+        kv("GROUNDSPEED / TRACK", (t.gsKt != null ? Math.round(t.gsKt) + " kt" : "—") +
+           (t.track != null ? " · " + Math.round(t.track) + "°" : "")) +
+        kv("VERTICAL RATE", t.vRate != null ? fmtInt(t.vRate) + " fpm" : "—") +
+        kv("POSITION", t.lat.toFixed(4) + ", " + t.lon.toFixed(4)) +
+        kv("ICAO HEX / REG", esc(t.hex || "—") + (t.reg ? " · " + esc(t.reg) : "")) +
+        kv("SQUAWK", esc(t.squawk || "—")) +
+        kv("LAST SEEN", t.seenPosSec != null ? Math.round(t.seenPosSec) + "s before feed snapshot" : "—") +
+        "</div>";
+    }
+    rowActions.push({ id: "back", action: pop });
+    html += "<button class='item back'><div class='name'>← Back to traffic</div></button>";
+  } else if (scr.name === "about") {
+    html += "<div class='warn'>ADVISORY ONLY — NOT FOR COLLISION AVOIDANCE. " +
+      "See-and-avoid and ATC instructions govern. This app never replaces looking outside.</div>" +
+      "<div class='info'>" +
+      "<div class='row'><b>What this is:</b> live internet ADS-B traffic around your GPS " +
+      "position, refreshed about every 10 seconds over your phone's data connection.</div>" +
+      "<div class='row'><b>Latency:</b> typically 5–15 seconds behind reality, sometimes more. " +
+      "A target shown 3 NM away may already be closer.</div>" +
+      "<div class='row'><b>Coverage gaps:</b> the feed comes from volunteer ground receivers. " +
+      "Low-altitude traffic, traffic without ADS-B Out, and areas far from a receiver may " +
+      "not appear at all. No targets shown does not mean no traffic.</div>" +
+      "<div class='row'><b>Highlighting:</b> red = within 3 NM and within 1,000 ft of your " +
+      "altitude (or altitude unknown); amber = within 5 NM and 1,500 ft. Ground traffic " +
+      "shows only within 5 NM, marked GND.</div>" +
+      "<div class='row'><b>Sky view:</b> traffic plotted by azimuth and elevation relative to where " +
+      "you're looking (compass + head pitch). Center reticle is your gaze direction; " +
+      "labels show callsign, altitude in hundreds of feet, and range. Not true AR — " +
+      "directionally right, use it to know where to look outside.</div>" +
+      "<div class='row'><b>Data source:</b> Flightradar24 feed via Samuel's own Cloudflare " +
+      "relay, falling back to adsb.fi/adsb.lol public relays. If updates stall, the STALE " +
+      "DATA banner says so. Requires a phone " +
+      "data connection; it will not work offline or out of coverage.</div>" +
+      "<div class='row'><b>DEMO mode:</b> without a GPS fix after 20 seconds, traffic is " +
+      "centered on Salinas (KSNS) and labeled DEMO.</div>" +
+      "</div>";
+    rowActions.push({ id: "back", action: pop });
+    html += "<button class='item back'><div class='name'>← Back to traffic</div></button>";
+  }
+  $list.innerHTML = html;
+  const items = Array.prototype.slice.call($list.querySelectorAll(".item"));
+  items.forEach((el, i) => {
+    el.addEventListener("click", () => { scr.focus = i; paint(true); activate(); });
+  });
+  if (focusId) {
+    const i = rowActions.findIndex(r => r.id === focusId);
+    if (i >= 0) scr.focus = i;
+  }
+  if (scr.focus >= rowActions.length) scr.focus = Math.max(0, rowActions.length - 1);
+  paint(scroll);
+  if (scr.name === "map") drawMap();
+}
+function paint(scroll) {
+  const scr = currentScreen();
+  const items = $list.querySelectorAll(".item");
+  items.forEach((el, i) => el.classList.toggle("focused", i === scr.focus));
+  if (scroll && items[scr.focus]) {
+    const el = items[scr.focus];
+    const target = el.offsetTop - ($list.clientHeight - el.offsetHeight) / 2;
+    $list.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+  }
+}
+function move(d) {
+  const scr = currentScreen();
+  if (!rowActions.length) return;
+  scr.focus = (scr.focus + d + rowActions.length) % rowActions.length;
+  paint(true);
+}
+function activate() {
+  const r = rowActions[currentScreen().focus];
+  if (r && r.action) r.action();
+}
+function push(scr) { state.stack.push(scr); render(false); $list.scrollTop = 0; }
+function pop() {
+  if (state.stack.length > 1) { state.stack.pop(); render(true); }
+  else window.location.href = "hub.html";
+}
+function cycleRange() {
+  const i = RANGES.indexOf(state.rangeNm);
+  state.rangeNm = RANGES[(i + 1) % RANGES.length];
+  render(false);
+  schedulePoll(0);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { move(1); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { move(-1); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { move(5); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { move(-5); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " ") { activate(); e.preventDefault(); }
+  else if (e.key === "Backspace" || e.key === "Escape") { pop(); e.preventDefault(); }
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) schedulePoll(0);
+});
+window.addEventListener("focus", () => schedulePoll(0));
+
+
+/* ================= heading (where the user is looking) ================= */
+let headingSmooth = null;
+function setHeading(deg, src) {
+  if (deg == null || isNaN(deg)) return;
+  deg = ((deg % 360) + 360) % 360;
+  if (headingSmooth == null) headingSmooth = deg;
+  else {
+    let d = ((deg - headingSmooth + 540) % 360) - 180;
+    headingSmooth = ((headingSmooth + d * 0.25) % 360 + 360) % 360;
+  }
+  state.heading = headingSmooth;
+  state.headingSrc = src;
+  if (currentScreen().name === "map") drawMap();
+}
+function onOrient(e) {
+  if (typeof e.webkitCompassHeading === "number") setHeading(e.webkitCompassHeading, "compass");
+  else if (e.absolute && typeof e.alpha === "number") setHeading(360 - e.alpha, "compass");
+  if (typeof e.beta === "number") {
+    /* beta ~90 when device upright facing horizon; pitch up positive.
+       Glasses IMU sign untested on hardware — flip here if inverted. */
+    let p = e.beta - 90;
+    if (p > 90) p -= 180; if (p < -90) p += 180;
+    state.pitch = state.pitch * 0.7 + p * 0.3;
+    state.pitchSrc = "imu";
+    if (currentScreen().name === "map") drawMap();
+  }
+}
+window.addEventListener("deviceorientationabsolute", onOrient);
+window.addEventListener("deviceorientation", onOrient);
+function currentHeading() {
+  if (state.heading != null) return { deg: state.heading, src: "compass" };
+  if (state.ownTrack != null && state.ownGsKt != null && state.ownGsKt > 5)
+    return { deg: state.ownTrack, src: "track" };
+  return { deg: 0, src: "north" };
+}
+
+/* ================= heading-up traffic scope ================= */
+function drawMap() {
+  const cv = document.getElementById("map");
+  const lbl = document.getElementById("maplbl");
+  if (!cv) return;
+  const W = cv.clientWidth || 560, H = 300;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  /* sky gradient */
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#0a1a33"); grad.addColorStop(0.65, "#12325c"); grad.addColorStop(1, "#1b3a24");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  const hdg = currentHeading();
+  const pitch = state.pitch || 0;
+  const FOV_X = 70, FOV_Y = 44; /* degrees across / up-down the window */
+  const pxDegX = W / FOV_X, pxDegY = H / FOV_Y;
+  const cx = W / 2, cy = H / 2;
+
+  /* horizon line at elevation 0 */
+  const horizonY = cy + pitch * pxDegY;
+  if (horizonY > -20 && horizonY < H + 20) {
+    ctx.strokeStyle = "rgba(140,190,255,0.55)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+    ctx.fillStyle = "rgba(180,215,255,0.8)"; ctx.font = "600 12px sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText("HORIZON", 8, horizonY - 3);
+  }
+  /* elevation gridlines every 10 deg */
+  ctx.strokeStyle = "rgba(120,160,220,0.18)"; ctx.lineWidth = 1;
+  for (let el = -30; el <= 40; el += 10) {
+    if (el === 0) continue;
+    const y = cy - (el - pitch) * pxDegY;
+    if (y < 0 || y > H) continue;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = "rgba(160,195,240,0.65)"; ctx.font = "600 11px sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText((el > 0 ? "+" : "") + el + "°", W - 6, y - 2);
+  }
+  /* compass tape along top */
+  ctx.font = "700 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let b = 0; b < 360; b += 15) {
+    let rel = ((b - hdg.deg + 540) % 360) - 180;
+    if (Math.abs(rel) > FOV_X / 2) continue;
+    const x = cx + rel * pxDegX;
+    const card = {0:"N",45:"NE",90:"E",135:"SE",180:"S",225:"SW",270:"W",315:"NW"}[b];
+    ctx.fillStyle = card ? "#cfe4ff" : "rgba(160,195,240,0.6)";
+    ctx.fillText(card || String(b / 10).padStart(2, "0"), x, 5);
+    ctx.strokeStyle = "rgba(160,195,240,0.5)";
+    ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x, 30); ctx.stroke();
+  }
+  /* center reticle = where you are looking */
+  ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 24, cy); ctx.lineTo(cx - 16, cy);
+  ctx.moveTo(cx + 16, cy); ctx.lineTo(cx + 24, cy);
+  ctx.moveTo(cx, cy - 24); ctx.lineTo(cx, cy - 16);
+  ctx.moveTo(cx, cy + 16); ctx.lineTo(cx, cy + 24);
+  ctx.stroke();
+
+  /* targets by azimuth / elevation */
+  let inView = 0, behind = 0;
+  const sorted = state.targets.slice().sort((a, b) => b.rangeNm - a.rangeNm);
+  sorted.forEach(t => {
+    if (t.ground) return;
+    const relAz = ((t.bearing - hdg.deg + 540) % 360) - 180;
+    if (Math.abs(relAz) > 90) { behind++; return; }
+    const distFt = Math.max(t.rangeNm * 6076, 500);
+    const dAlt = t.relAlt != null ? t.relAlt : 0;
+    const elev = Math.atan2(dAlt, distFt) * 180 / Math.PI;
+    const x = cx + relAz * pxDegX;
+    const y = cy - (elev - pitch) * pxDegY;
+    if (x < -30 || x > W + 30 || y < -30 || y > H + 30) return;
+    inView++;
+    const col = t.threat === "red" ? "#ff6b61" : t.threat === "amber" ? "#ffb02e" : "#7ee2a8";
+    /* plane glyph rotated to its heading relative to your view */
+    const rot = t.track != null ? ((t.track - hdg.deg + 540) % 360 - 180) * Math.PI / 180 : 0;
+    const sz = t.rangeNm < 3 ? 13 : t.rangeNm < 8 ? 10 : 8;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.28, -sz * 0.15); ctx.lineTo(sz, sz * 0.45);
+    ctx.lineTo(sz, sz * 0.75); ctx.lineTo(sz * 0.28, sz * 0.45); ctx.lineTo(sz * 0.28, sz * 0.9);
+    ctx.lineTo(sz * 0.55, sz * 1.05); ctx.lineTo(sz * 0.55, sz * 1.25); ctx.lineTo(0, sz * 1.1);
+    ctx.lineTo(-sz * 0.55, sz * 1.25); ctx.lineTo(-sz * 0.55, sz * 1.05); ctx.lineTo(-sz * 0.28, sz * 0.9);
+    ctx.lineTo(-sz * 0.28, sz * 0.45); ctx.lineTo(-sz, sz * 0.75); ctx.lineTo(-sz, sz * 0.45);
+    ctx.lineTo(-sz * 0.28, -sz * 0.15); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    const id = t.callsign || t.reg || t.hex;
+    const altTxt = t.altFt != null ? " " + Math.round(t.altFt / 100) : "";
+    const label = id + altTxt + " · " + t.rangeNm.toFixed(1) + "NM";
+    ctx.font = "600 13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    const w = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(5,10,20,0.72)";
+    ctx.fillRect(x - w / 2 - 4, y + sz + 3, w + 8, 18);
+    ctx.fillStyle = col;
+    ctx.fillText(label, x, y + sz + 5);
+  });
+
+  if (lbl) {
+    const srcTxt = hdg.src === "compass" ? "compass" : hdg.src === "track" ? "GPS track" : "north (no compass)";
+    lbl.innerHTML = "Looking <b>" + String(Math.round(hdg.deg)).padStart(3, "0") + "°</b> " +
+      (pitch >= 0 ? "up " : "down ") + Math.abs(Math.round(pitch)) + "° (" + srcTxt + ") · " +
+      inView + " in view · " + behind + " behind";
+  }
+}
+
+/* ================= GPS ================= */
+let gpsTimer = setTimeout(() => {
+  if (state.mode === "wait") { state.mode = "demo"; render(false); schedulePoll(0); }
+}, 20000); /* wait for a real fix; DEMO Salinas only after 20 s */
+function onFix(p) {
+  clearTimeout(gpsTimer);
+  const wasLive = state.mode === "live";
+  state.mode = "live";
+  state.gpsError = null;
+  state.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  state.ownAltFt = p.coords.altitude != null ? p.coords.altitude * 3.28084 : null;
+  state.ownGsKt = p.coords.speed != null ? p.coords.speed * 1.94384 : null;
+  state.ownTrack = (p.coords.heading != null && !isNaN(p.coords.heading)) ? p.coords.heading : null;
+  state.lastFixAt = Date.now();
+  if (!wasLive) { render(false); schedulePoll(0); }
+  else updateGpsUi();
+}
+function onGpsError(err) {
+  /* Only a hard permission denial goes DEMO right away. Timeouts and
+     position-unavailable keep acquiring — the 20 s timer is the DEMO gate. */
+  state.gpsError = err && err.code === 1 ? "location permission denied"
+    : err && err.code === 2 ? "position unavailable, retrying"
+    : err && err.code === 3 ? "GPS timeout, retrying" : "GPS error, retrying";
+  if (err && err.code === 1 && state.mode === "wait") {
+    state.mode = "demo"; render(false); schedulePoll(0);
+  } else if (state.mode === "wait") {
+    updateGpsUi();
+  }
+}
+if (navigator.geolocation) {
+  const opts = { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 };
+  navigator.geolocation.watchPosition(onFix, onGpsError, opts);
+  navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
+  /* active retry while not live: some webviews only deliver on request */
+  setInterval(() => {
+    if (state.mode !== "live" && navigator.geolocation)
+      navigator.geolocation.getCurrentPosition(onFix, onGpsError, opts);
+  }, 8000);
+} else {
+  state.mode = "demo";
+}
+
+/* 1s ticker: data age + GPS staleness */
+setInterval(() => { updateGpsUi(); updateSub(); if (currentScreen().name === "map") drawMap(); }, 1000);
+
+render(false);
+schedulePoll(0);
+</script>
+</body>
+</html>
