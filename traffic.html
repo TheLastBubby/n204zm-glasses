@@ -333,7 +333,7 @@ function updateSub() {
   const reds = state.targets.filter(t => t.threat === "red").length;
   const ambers = state.targets.filter(t => t.threat === "amber").length;
   const age = dataAgeSec();
-  let s = "<b>" + state.targets.length + "</b> targets · " + state.rangeNm + " NM";
+  let s = "<b>" + state.targets.length + "</b> targets · " + state.rangeNm + " NM · traffic v3";
   if (reds) s += " · <span class='red'>" + reds + " close</span>";
   if (ambers) s += " · <span class='amber'>" + ambers + " near</span>";
   if (state.fetching) s += " · updating…";
