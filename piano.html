@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clair de Lune · Piano Tutor</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background:#070a14; color:#f2f5fa; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+         display:flex; flex-direction:column; padding:18px 20px 14px; overflow:hidden; }
+  header { display:flex; justify-content:space-between; align-items:baseline; flex:none; }
+  h1 { font-size:24px; font-weight:700; } h1 .tail { color:#b9a7ff; }
+  #pill { font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; background:#1a2340; color:#9fb3c8; }
+  #pill.on { background:#123524; color:#7ee2a8; }
+  #sub { font-size:14px; color:#9fb3c8; margin:4px 0 8px; flex:none; }
+  #stage { flex:none; text-align:center; padding:6px 0 2px; }
+  #note { font-size:84px; font-weight:800; line-height:1; color:#fff; }
+  #note.good { color:#7ee2a8; } #note.bad { color:#ffb02e; }
+  #hint { font-size:16px; color:#9fb3c8; margin-top:2px; min-height:20px; }
+  #upcoming { font-size:17px; color:#7d90a8; margin-top:4px; letter-spacing:1px; }
+  #upcoming b { color:#dbe7ff; }
+  #keys { width:100%; height:104px; display:block; margin:8px 0 4px; flex:none; }
+  #list { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:none; padding:4px 2px; }
+  #list::-webkit-scrollbar { display:none; }
+  .item { display:block; width:100%; text-align:left; background:#101623; color:#f2f5fa;
+          border:2px solid #22304a; border-radius:14px; padding:11px 16px; margin-bottom:8px; cursor:pointer; outline:none; }
+  .item .name { font-size:20px; font-weight:650; }
+  .item .desc { font-size:13px; color:#9fb3c8; margin-top:1px; }
+  .item.focused { border-color:#b9a7ff; background:#1b1c38; box-shadow:0 0 0 2px #b9a7ff inset; }
+  footer { flex:none; font-size:12px; color:#62748c; text-align:center; padding-top:8px; }
+</style>
+</head>
+<body>
+  <header><h1><span class="tail">Clair de Lune</span> · Piano</h1><div id="pill">MIC OFF</div></header>
+  <div id="sub">Simplified opening melody · piano v1</div>
+  <div id="stage">
+    <div id="note">–</div>
+    <div id="hint">Start the mic, then play the note shown</div>
+    <div id="upcoming"></div>
+  </div>
+  <canvas id="keys"></canvas>
+  <div id="list"></div>
+  <footer>Neural Band: swipe to move · pinch to select · or tap</footer>
+<script>
+"use strict";
+/* Clair de lune (Debussy) — simplified single-note opening melody, Db major.
+   MIDI numbers; names derived. */
+const SONG = [68,66,65,63,61,63,65,68, 70,68,66,65,63,61,63,65,
+              68,66,65,63,61,60,61,63, 65,68,70,73,70,68,66,65,
+              63,61,63,65,68,66,65,63, 61,63,65,61];
+const NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const nameOf = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
+
+let idx = 0, micOn = false, heard = null, stable = 0, lastHeardAt = 0;
+const $ = id => document.getElementById(id);
+
+function render(flash) {
+  const target = SONG[idx];
+  $("note").textContent = nameOf(target);
+  $("note").className = flash || "";
+  const next = SONG.slice(idx + 1, idx + 6).map(nameOf).join("  ");
+  $("upcoming").innerHTML = "then: <b>" + (next || "— end —") + "</b> · note " +
+    (idx + 1) + " of " + SONG.length;
+  drawKeys(target);
+}
+function drawKeys(target) {
+  const cv = $("keys"), W = cv.clientWidth || 560, H = 104, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const lo = 60, hi = 84; /* C4..C6 */
+  const whites = [];
+  for (let m = lo; m <= hi; m++) if (![1,3,6,8,10].includes(m % 12)) whites.push(m);
+  const ww = W / whites.length;
+  whites.forEach((m, i) => {
+    ctx.fillStyle = m === target ? "#7ee2a8" : "#e8edf5";
+    ctx.strokeStyle = "#39465e"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(i * ww + 1, 0, ww - 2, H, 4); ctx.fill(); ctx.stroke();
+    if (m % 12 === 0) { ctx.fillStyle = "#5a6a82"; ctx.font = "600 11px sans-serif";
+      ctx.textAlign = "center"; ctx.fillText(nameOf(m), i * ww + ww / 2, H - 6); }
+  });
+  let wi = -1;
+  for (let m = lo; m <= hi; m++) {
+    if (![1,3,6,8,10].includes(m % 12)) { wi++; continue; }
+    const x = (wi + 1) * ww - ww * 0.32;
+    ctx.fillStyle = m === target ? "#2fbf71" : "#141a28";
+    ctx.strokeStyle = "#39465e";
+    ctx.beginPath(); ctx.roundRect(x, 0, ww * 0.64, H * 0.62, 4); ctx.fill(); ctx.stroke();
+    if (m === target) { ctx.fillStyle = "#06280f"; ctx.font = "700 11px sans-serif";
+      ctx.textAlign = "center"; ctx.fillText(NAMES[m % 12], x + ww * 0.32, H * 0.62 - 6); }
+  }
+}
+function advance() {
+  idx++;
+  if (idx >= SONG.length) { idx = 0; $("hint").textContent = "Beautiful — from the top again"; }
+  else $("hint").textContent = micOn ? "Listening… play " + nameOf(SONG[idx]) : "Play " + nameOf(SONG[idx]);
+  render("good");
+  setTimeout(() => render(""), 450);
+}
+
+/* ---- mic pitch detection (autocorrelation) ---- */
+let audioCtx = null, analyser = null;
+async function startMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(
+      { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 4096;
+    src.connect(analyser);
+    micOn = true;
+    $("pill").textContent = "LISTENING"; $("pill").className = "on";
+    $("hint").textContent = "Listening… play " + nameOf(SONG[idx]);
+    buildList(); listen();
+  } catch (e) {
+    $("hint").textContent = "Mic blocked — allow microphone, or use Next note manually";
+  }
+}
+function detectPitch(buf, sr) {
+  let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < 0.012) return null;
+  let r1 = 0, r2 = buf.length - 1;
+  while (r1 < buf.length / 2 && Math.abs(buf[r1]) < 0.2) r1++;
+  while (r2 > buf.length / 2 && Math.abs(buf[r2]) < 0.2) r2--;
+  const b = buf.slice(r1, r2);
+  const c = new Float32Array(b.length);
+  for (let lag = 0; lag < b.length; lag++) {
+    let sum = 0; for (let i = 0; i < b.length - lag; i++) sum += b[i] * b[i + lag];
+    c[lag] = sum;
+  }
+  let d = 0; while (d < c.length - 1 && c[d] > c[d + 1]) d++;
+  let maxLag = -1, maxVal = -Infinity;
+  for (let lag = d; lag < c.length; lag++) if (c[lag] > maxVal) { maxVal = c[lag]; maxLag = lag; }
+  if (maxLag <= 0) return null;
+  const freq = sr / maxLag;
+  if (freq < 130 || freq > 2100) return null;
+  return freq;
+}
+function listen() {
+  if (!analyser) return;
+  const buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  const freq = detectPitch(buf, audioCtx.sampleRate);
+  if (freq) {
+    const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+    if (midi === heard) stable++; else { heard = midi; stable = 1; }
+    if (stable >= 3 && Date.now() - lastHeardAt > 350) {
+      lastHeardAt = Date.now(); stable = 0;
+      if (midi === SONG[idx]) advance();
+      else {
+        $("hint").textContent = "Heard " + nameOf(midi) + " — need " + nameOf(SONG[idx]);
+        render("bad"); setTimeout(() => render(""), 500);
+      }
+    }
+  } else { heard = null; stable = 0; }
+  requestAnimationFrame(listen);
+}
+function playTone() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = freqOf(SONG[idx]); o.type = "sine";
+  g.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.4);
+  o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 1.4);
+}
+
+/* ---- focusable rows (Neural Band / keys / tap) ---- */
+let rows = [], focusIdx = 0;
+function buildList() {
+  rows = [
+    { name: micOn ? "Mic is listening" : "Start mic", desc: micOn ? "Play the note — it advances when you nail it" : "Allow microphone so it can hear your piano", fn: () => { if (!micOn) startMic(); } },
+    { name: "Hear the note", desc: "Play a reference tone for " + nameOf(SONG[idx]), fn: playTone },
+    { name: "Next note (manual)", desc: "Skip ahead without the mic", fn: advance },
+    { name: "Restart from top", desc: "Back to the first note", fn: () => { idx = 0; render(""); buildList(); } },
+  ];
+  $("list").innerHTML = rows.map((r, i) =>
+    `<button class="item${i === focusIdx ? " focused" : ""}" data-i="${i}">
+       <div class="name">${r.name}</div><div class="desc">${r.desc}</div></button>`).join("");
+  document.querySelectorAll(".item").forEach(el => {
+    el.addEventListener("click", () => { focusIdx = +el.dataset.i; rows[focusIdx].fn(); buildList(); });
+  });
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { focusIdx = Math.min(rows.length - 1, focusIdx + 1); buildList(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { focusIdx = Math.max(0, focusIdx - 1); buildList(); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " ") { rows[focusIdx].fn(); buildList(); e.preventDefault(); }
+});
+render(""); buildList();
+window.addEventListener("resize", () => render(""));
+</script>
+</body>
+</html>
