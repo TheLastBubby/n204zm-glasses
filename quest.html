@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Command Center — Quest Mixed Reality</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#02120c;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#d8ffe9}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(0,80,55,.55),rgba(1,10,7,.88) 70%);z-index:10;padding:18px;box-sizing:border-box}
+  .card{max-width:560px;width:100%;background:rgba(3,26,18,.92);border:1px solid #1de9a7;border-radius:18px;padding:26px 28px;box-shadow:0 0 60px rgba(29,233,167,.25)}
+  h1{margin:0 0 4px;font-size:30px;letter-spacing:2px;color:#5fffc4}
+  .sub{color:#9fe8c9;margin:0 0 16px;font-size:15px;line-height:1.45}
+  ul{margin:0 0 18px;padding-left:20px;line-height:1.55;font-size:14.5px;color:#c9f7e2}
+  button{display:block;width:100%;padding:16px;font-size:18px;font-weight:700;letter-spacing:1px;color:#02241a;background:#1de9a7;border:none;border-radius:12px;cursor:pointer}
+  button:active{transform:scale(.98)}
+  #previewBtn{margin-top:10px;background:transparent;color:#5fffc4;border:1px solid #1de9a7;font-size:15px;padding:12px}
+  #status{margin-top:14px;font-size:13.5px;color:#ffd97a;min-height:18px;text-align:center}
+  .foot{margin-top:16px;display:flex;justify-content:space-between;font-size:12px;color:#6fae93}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay">
+  <div class="card">
+    <h1>COMMAND CENTER</h1>
+    <p class="sub">Your station, in your room. Bubby and the room agents float in mixed reality in front of a giant curved wall — toss topics into the idea crystal, play catch, and clear the review outbox.</p>
+    <ul>
+      <li><b>Idea crystal</b> — point a controller at the glowing crystal and pull the trigger to toss in a topic. The agents pitch, one by one.</li>
+      <li><b>Play catch</b> — point at the glowing ball, hold the trigger to grab it, swing and release to throw. An agent will catch it and throw it back.</li>
+      <li><b>Outbox</b> — point at APPROVE or HOLD on the floating panel. Demo gate: approvals here do not send anything yet.</li>
+      <li>No headset handy? The 3D preview works with mouse or touch — drag to look around, click the crystal, ball, and buttons.</li>
+    </ul>
+    <button id="enterBtn">ENTER MIXED REALITY</button>
+    <button id="previewBtn">Just show me the 3D preview</button>
+    <div id="status"></div>
+    <div class="foot"><span>SamuelSiebach · IG @Sam_will_do_it</span><span>quest v1</span></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- renderer / scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = null; // transparent: passthrough shows the real room in AR
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.05, 100);
+camera.position.set(0, 1.6, 0.6);
+
+scene.add(new THREE.HemisphereLight(0xbfffe0, 0x0a2a1c, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2,4,2); scene.add(key);
+const glowLight = new THREE.PointLight(0x33ffcc, 6, 6); glowLight.position.set(0,1.4,-1.8); scene.add(glowLight);
+
+/* ---------- canvas helpers ---------- */
+function makeCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return [c, c.getContext('2d')]; }
+function wrapText(ctx, text, x, y, maxW, lineH, maxLines){
+  const words = text.split(' '); let line='', lines=0;
+  for (const w of words){
+    const test = line ? line+' '+w : w;
+    if (ctx.measureText(test).width > maxW && line){
+      ctx.fillText(line, x, y); y+=lineH; lines++; line=w;
+      if (maxLines && lines>=maxLines-1) break;
+    } else line=test;
+  }
+  if (line) ctx.fillText(line, x, y);
+  return y;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/* ---------- the big curved wall ---------- */
+const [wallCanvas, wctx] = makeCanvas(2048, 1024);
+const wallTex = new THREE.CanvasTexture(wallCanvas);
+wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.x = -1; // un-mirror inside of cylinder
+wallTex.anisotropy = 4;
+
+const ROOMS = [
+  { name:'MERCEDES',    color:'#37b6ff', status:'Team training and lease push in motion' },
+  { name:'SUPER FLY',   color:'#ffb340', status:'Aircraft inspection coming up, rentals open' },
+  { name:'MONEY',       color:'#ff5f8f', status:'Packets ready for your review' },
+  { name:'GLASSES LAB', color:'#b78bff', status:'New flying apps awaiting on-glasses tests' },
+  { name:'REVENUE LAB', color:'#1de9a7', status:'Experimental wing — not started yet' },
+];
+let wallTopic = null, wallPitches = [];
+
+function drawWall(){
+  const c = wctx, W = 2048, H = 1024;
+  const grad = c.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#03241a'); grad.addColorStop(0.6,'#02150f'); grad.addColorStop(1,'#010b08');
+  c.fillStyle = grad; c.fillRect(0,0,W,H);
+  // starfield
+  c.fillStyle = 'rgba(180,255,225,0.8)';
+  for (let i=0;i<260;i++){
+    const x=(i*7919)%W, y=(i*104729)%H, r=(i%3)*0.7+0.6;
+    c.globalAlpha = 0.25+((i*37)%70)/100;
+    c.beginPath(); c.arc(x,y,r,0,7); c.fill();
+  }
+  c.globalAlpha = 1;
+  // frame + title
+  c.strokeStyle = '#1de9a7'; c.lineWidth = 6; c.strokeRect(28,28,W-56,H-56);
+  c.fillStyle = '#5fffc4'; c.font = '700 84px system-ui, sans-serif'; c.textAlign='center';
+  c.fillText('COMMAND CENTER', W/2, 140);
+  c.fillStyle = '#8fd8ba'; c.font = '400 36px system-ui, sans-serif';
+  c.fillText('Bubby on watch — all rooms reporting', W/2, 196);
+  // room boxes
+  const bw = 356, bh = 210, gap = 28, x0 = (W - (bw*5 + gap*4))/2, y0 = 240;
+  ROOMS.forEach((room,i)=>{
+    const x = x0 + i*(bw+gap);
+    c.fillStyle = 'rgba(6,40,28,0.92)'; roundRect(c,x,y0,bw,bh,22); c.fill();
+    c.strokeStyle = room.color; c.lineWidth = 4; roundRect(c,x,y0,bw,bh,22); c.stroke();
+    c.fillStyle = room.color; c.beginPath(); c.arc(x+bw/2, y0+58, 26, 0, 7); c.fill();
+    c.fillStyle = '#eafff4'; c.font = '700 40px system-ui, sans-serif';
+    c.fillText(room.name, x+bw/2, y0+140);
+    c.fillStyle = '#a9dcc4'; c.font = '400 29px system-ui, sans-serif';
+    wrapText(c, room.status, x+bw/2, y0+182, bw-44, 34, 1);
+  });
+  // topic / pitches panel
+  const py = 510;
+  c.fillStyle = 'rgba(4,30,21,0.94)'; roundRect(c, 90, py, W-180, 420, 26); c.fill();
+  c.strokeStyle = '#2a7a5c'; c.lineWidth = 3; roundRect(c, 90, py, W-180, 420, 26); c.stroke();
+  c.textAlign = 'left';
+  if (!wallTopic){
+    c.fillStyle = '#5fffc4'; c.font = '700 48px system-ui, sans-serif';
+    c.fillText('IDEA CRYSTAL STANDBY', 150, py+90);
+    c.fillStyle = '#a9dcc4'; c.font = '400 38px system-ui, sans-serif';
+    wrapText(c, 'Toss a topic into the crystal and the crew will pitch. Throw the ball if you just want to play catch first.', 150, py+160, W-300, 52, 3);
+  } else {
+    c.fillStyle = '#ffd97a'; c.font = '700 46px system-ui, sans-serif';
+    wrapText(c, 'TOPIC: ' + wallTopic, 150, py+78, W-300, 54, 2);
+    c.font = '400 36px system-ui, sans-serif';
+    let y = py + 150;
+    for (const p of wallPitches){
+      c.fillStyle = p.color; c.font = '700 36px system-ui, sans-serif';
+      c.fillText(p.agent + ':', 150, y);
+      const labelW = c.measureText(p.agent + ': ').width;
+      c.fillStyle = '#dff7ea'; c.font = '400 36px system-ui, sans-serif';
+      y = wrapText(c, p.text, 150+labelW, y, W-300-labelW, 44, 2) + 52;
+      if (y > py+400) break;
+    }
+  }
+  c.textAlign = 'right'; c.fillStyle = '#5b8a74'; c.font = '400 28px system-ui, sans-serif';
+  c.fillText('quest v1', W-60, H-52);
+  wallTex.needsUpdate = true;
+}
+drawWall();
+
+const wall = new THREE.Mesh(
+  new THREE.CylinderGeometry(9, 9, 5.2, 64, 1, true, Math.PI-0.72, 1.44),
+  new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide, transparent:true, opacity:0.97 })
+);
+wall.position.y = 2.3;
+scene.add(wall);
+
+// subtle floor grid (helps VR/desktop; faint in AR)
+const grid = new THREE.GridHelper(14, 28, 0x1de9a7, 0x0c4a34);
+grid.material.transparent = true; grid.material.opacity = 0.28;
+grid.position.y = 0.01;
+scene.add(grid);
+
+// floating dust / stars around the room
+{
+  const n = 500, pos = new Float32Array(n*3);
+  for (let i=0;i<n;i++){
+    pos[i*3]   = (Math.random()-0.5)*16;
+    pos[i*3+1] = Math.random()*4.5;
+    pos[i*3+2] = -Math.random()*9 + 1;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0x9fffd9, size:0.03, transparent:true, opacity:0.7 })));
+}
+
+/* ---------- text sprites (name plates + speech bubbles) ---------- */
+function textSprite(w, h, scaleX, scaleY){
+  const [canvas, ctx] = makeCanvas(w,h);
+  const tex = new THREE.CanvasTexture(canvas);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthTest:false }));
+  spr.scale.set(scaleX, scaleY, 1);
+  spr.renderOrder = 10;
+  return { spr, canvas, ctx, tex };
+}
+function drawNamePlate(agent){
+  const { ctx, canvas, tex } = agent.plate;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = 'rgba(2,20,14,0.85)';
+  roundRect(ctx, 6, 14, canvas.width-12, canvas.height-28, 34); ctx.fill();
+  ctx.strokeStyle = agent.css; ctx.lineWidth = 5;
+  roundRect(ctx, 6, 14, canvas.width-12, canvas.height-28, 34); ctx.stroke();
+  ctx.fillStyle = '#eafff4'; ctx.font = '700 52px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(agent.name, canvas.width/2, canvas.height/2 + 2);
+  tex.needsUpdate = true;
+}
+function drawBubble(agent, text){
+  const { ctx, canvas, tex } = agent.bubble;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = 'rgba(240,255,248,0.97)';
+  roundRect(ctx, 8, 8, canvas.width-16, canvas.height-46, 36); ctx.fill();
+  ctx.beginPath(); // tail
+  ctx.moveTo(canvas.width/2-26, canvas.height-40);
+  ctx.lineTo(canvas.width/2+26, canvas.height-40);
+  ctx.lineTo(canvas.width/2, canvas.height-4);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = agent.css; ctx.lineWidth = 6;
+  roundRect(ctx, 8, 8, canvas.width-16, canvas.height-46, 36); ctx.stroke();
+  ctx.fillStyle = '#0b2e20'; ctx.font = '600 40px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  wrapText(ctx, text, canvas.width/2, 74, canvas.width-70, 48, 4);
+  tex.needsUpdate = true;
+}
+
+/* ---------- agents ---------- */
+const clickables = [];
+const AGENT_DEFS = [
+  { name:'MERCEDES',    color:0x37b6ff, css:'#37b6ff', pos:[-2.45, 1.62, -3.1], line:'Team board is green. Lease push is the play this week.' },
+  { name:'SUPER FLY',   color:0xffb340, css:'#ffb340', pos:[-1.25, 2.05, -3.45], line:'Inspection window is coming up — pairing it with the oil change saves a trip.' },
+  { name:'BUBBY',       color:0x1de9a7, css:'#1de9a7', pos:[0, 1.95, -3.25],     line:'All rooms reporting. Toss a topic in the crystal, or throw me the ball.' },
+  { name:'MONEY',       color:0xff5f8f, css:'#ff5f8f', pos:[1.25, 2.05, -3.45],  line:'Packets are ready for your review in the outbox panel.' },
+  { name:'REVENUE LAB', color:0xb78bff, css:'#b78bff', pos:[2.45, 1.62, -3.1],   line:'Experimental wing standing by. First product idea wins a prototype.' },
+];
+const agents = [];
+
+function buildAgent(def, i){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color:def.color, roughness:0.35, metalness:0.1, emissive:def.color, emissiveIntensity:0.18 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.30, 28, 22), mat);
+  body.scale.y = 1.12; g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 18),
+    new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5 }));
+  belly.position.set(0,-0.06,0.15); belly.scale.set(1,1.1,0.65); g.add(belly);
+  // eyes
+  for (const sx of [-1,1]){
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.075,18,14),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.25 }));
+    white.position.set(sx*0.11, 0.10, 0.255); g.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036,14,10),
+      new THREE.MeshBasicMaterial({ color:0x10231b }));
+    pupil.position.set(sx*0.11, 0.10, 0.325); g.add(pupil);
+  }
+  // smile
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 20, Math.PI),
+    new THREE.MeshBasicMaterial({ color:0x10231b }));
+  smile.position.set(0,-0.045,0.29); smile.rotation.z = Math.PI; g.add(smile);
+  // antenna + tip light
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,0.20,8), mat);
+  stalk.position.y = 0.42; g.add(stalk);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05,14,10),
+    new THREE.MeshBasicMaterial({ color:0xffffff }));
+  tip.position.y = 0.55; g.add(tip);
+  // arms
+  const arms = [];
+  for (const sx of [-1,1]){
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.20, 4, 10), mat);
+    arm.position.set(sx*0.34, -0.05, 0.05);
+    arm.rotation.z = sx*0.7;
+    g.add(arm); arms.push(arm);
+  }
+  // glow halo sprite
+  const [hc, hx] = makeCanvas(128,128);
+  const rg = hx.createRadialGradient(64,64,4,64,64,64);
+  rg.addColorStop(0,'rgba(255,255,255,0.55)'); rg.addColorStop(1,'rgba(255,255,255,0)');
+  hx.fillStyle = rg; hx.fillRect(0,0,128,128);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:new THREE.CanvasTexture(hc), color:def.color, transparent:true, opacity:0.55, depthWrite:false }));
+  halo.scale.set(1.5,1.5,1); halo.position.z = -0.15; g.add(halo);
+
+  g.position.fromArray(def.pos);
+  scene.add(g);
+
+  const agent = { ...def, group:g, arms, tip, baseY:def.pos[1], phase:i*1.37,
+                  bubbleUntil:0, waveUntil:0 };
+  agent.plate = textSprite(512,128, 0.95,0.24);
+  agent.plate.spr.position.set(0,-0.52,0.1); g.add(agent.plate.spr);
+  drawNamePlate(agent);
+  agent.bubble = textSprite(640,320, 1.35,0.675);
+  agent.bubble.spr.position.set(0,0.98,0.15);
+  agent.bubble.spr.visible = false; g.add(agent.bubble.spr);
+
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.48,10,8),
+    new THREE.MeshBasicMaterial({ visible:false }));
+  hit.userData = { action:'agent', agent };
+  g.add(hit); clickables.push(hit);
+  agents.push(agent);
+  return agent;
+}
+AGENT_DEFS.forEach(buildAgent);
+const bubby = agents[2];
+
+function say(agent, text, seconds=3.4){
+  drawBubble(agent, text);
+  agent.bubble.spr.visible = true;
+  agent.bubbleUntil = performance.now()/1000 + seconds;
+  agent.waveUntil = performance.now()/1000 + Math.min(seconds, 1.6);
+}
+
+/* ---------- idea crystal ---------- */
+const crystalGroup = new THREE.Group();
+crystalGroup.position.set(0, 1.22, -1.85);
+scene.add(crystalGroup);
+const crystal = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.21, 0),
+  new THREE.MeshStandardMaterial({ color:0x33ffe0, emissive:0x12c9a8, emissiveIntensity:0.9,
+    roughness:0.15, metalness:0.2, transparent:true, opacity:0.92, flatShading:true })
+);
+crystal.scale.y = 1.45;
+crystalGroup.add(crystal);
+const crystalCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.09,0),
+  new THREE.MeshBasicMaterial({ color:0xeafffb }));
+crystalCore.scale.y = 1.5; crystalGroup.add(crystalCore);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.016, 10, 48),
+  new THREE.MeshBasicMaterial({ color:0x1de9a7 }));
+ring.rotation.x = Math.PI/2.4; crystalGroup.add(ring);
+const crystalLabel = textSprite(768,110, 1.15,0.165);
+{
+  const { ctx, canvas, tex } = crystalLabel;
+  ctx.fillStyle='rgba(2,20,14,0.8)'; roundRect(ctx,4,10,canvas.width-8,canvas.height-20,40); ctx.fill();
+  ctx.strokeStyle='#33ffe0'; ctx.lineWidth=4; roundRect(ctx,4,10,canvas.width-8,canvas.height-20,40); ctx.stroke();
+  ctx.fillStyle='#c8fff2'; ctx.font='700 46px system-ui, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('IDEA CRYSTAL — point + trigger', canvas.width/2, canvas.height/2+2);
+  tex.needsUpdate = true;
+}
+crystalLabel.spr.position.set(0,-0.46,0);
+crystalGroup.add(crystalLabel.spr);
+const crystalHit = new THREE.Mesh(new THREE.SphereGeometry(0.42,10,8),
+  new THREE.MeshBasicMaterial({ visible:false }));
+crystalHit.userData = { action:'crystal' };
+crystalGroup.add(crystalHit); clickables.push(crystalHit);
+let crystalPulse = 0;
+
+/* ---------- topics + pitches ---------- */
+const TOPICS = [
+  { topic:'Grow the Mercedes team this quarter', pitches:[
+    ['MERCEDES','Daily 10-minute huddle: yesterday numbers, today appointments, one skill drill.'],
+    ['BUBBY','I will keep the board updated so the huddle runs on facts, not vibes.'],
+    ['MONEY','Track cost per appointment so training spend proves itself.'],
+    ['REVENUE LAB','Short lease-deal videos from the lot could feed the team free leads.'],
+    ['SUPER FLY','Same playbook as flight training: brief, fly, debrief, log it.'],
+  ]},
+  { topic:'Fill more rental hours on the airplane', pitches:[
+    ['SUPER FLY','Weekday-morning block discount fills the hours nobody books.'],
+    ['BUBBY','I can watch the schedule and flag open gaps worth promoting.'],
+    ['MERCEDES','Cross-promote to car buyers who mention flying — warm audience.'],
+    ['MONEY','Price the block so maintenance reserves stay healthy per hour.'],
+    ['REVENUE LAB','A discovery-flight gift card is an easy seasonal product.'],
+  ]},
+  { topic:'First revenue-lab product to prototype', pitches:[
+    ['REVENUE LAB','Original aviation-themed print-on-demand designs — trend research first, no copying.'],
+    ['BUBBY','Approval gate stays on: nothing posts or spends without your yes.'],
+    ['MONEY','Start with a tiny test budget and a kill rule if it does not sell.'],
+    ['MERCEDES','Thumbnail service is faster to first dollar than a store.'],
+    ['SUPER FLY','Pilot humor sells; keep designs original and trademark-safe.'],
+  ]},
+  { topic:'Next glasses app worth building', pitches:[
+    ['BUBBY','A preflight checklist that ticks itself off as you walk the airplane.'],
+    ['SUPER FLY','Fuel and weight-and-balance quick check before every rental.'],
+    ['MERCEDES','Lease payment estimator at a glance during a lot walk.'],
+    ['MONEY','Receipt capture straight into the expense log.'],
+    ['REVENUE LAB','Package the flying apps as a bundle other pilots can buy.'],
+  ]},
+  { topic:'Money-recovery next moves', pitches:[
+    ['MONEY','Sign and file the ready packets first — deadlines beat new claims.'],
+    ['BUBBY','I will keep every amount and date on one board so nothing slips.'],
+    ['MERCEDES','One consolidated check-in beats five scattered reminders.'],
+    ['SUPER FLY','Chase the missing rental payment with a short, polite nudge.'],
+    ['REVENUE LAB','Recovered money could seed the first revenue-lab test.'],
+  ]},
+];
+let topicIndex = 0;
+const schedule = []; // {at, fn}
+function tossTopic(){
+  const t = TOPICS[topicIndex % TOPICS.length]; topicIndex++;
+  crystalPulse = 1;
+  wallTopic = t.topic; wallPitches = []; drawWall();
+  say(bubby, 'Topic in: ' + t.topic, 2.6);
+  const now = performance.now()/1000;
+  t.pitches.forEach(([name, text], i)=>{
+    schedule.push({ at: now + 1.4 + i*2.5, fn: ()=>{
+      const agent = agents.find(a=>a.name===name);
+      say(agent, text, 3.6);
+      wallPitches.push({ agent:name, text, color:agent.css });
+      drawWall();
+    }});
+  });
+  schedule.push({ at: now + 1.4 + t.pitches.length*2.5 + 0.4, fn: ()=>{
+    say(bubby, 'Pitches logged on the wall. Your call which one we run.', 3.6);
+  }});
+}
+
+/* ---------- outbox / consent gate panel ---------- */
+const outbox = [
+  { label:'Packets ready for your review', state:'pending' },
+  { label:'Draft reply awaiting your go-ahead', state:'pending' },
+  { label:'Team message draft ready to send', state:'pending' },
+];
+const panelGroup = new THREE.Group();
+panelGroup.position.set(1.95, 1.42, -2.15);
+panelGroup.rotation.y = -0.52;
+scene.add(panelGroup);
+const [panelCanvas, pctx] = makeCanvas(760, 620);
+const panelTex = new THREE.CanvasTexture(panelCanvas);
+function drawPanel(){
+  const c = pctx, W=760, H=620;
+  c.clearRect(0,0,W,H);
+  c.fillStyle='rgba(3,26,18,0.94)'; roundRect(c,6,6,W-12,H-12,30); c.fill();
+  c.strokeStyle='#ff5f8f'; c.lineWidth=5; roundRect(c,6,6,W-12,H-12,30); c.stroke();
+  c.fillStyle='#ffd7e4'; c.font='700 46px system-ui, sans-serif'; c.textAlign='left';
+  c.fillText('OUTBOX — REVIEW GATE', 42, 74);
+  c.fillStyle='#9fe8c9'; c.font='400 30px system-ui, sans-serif';
+  c.fillText('Demo gate — approvals here do not', 42, 122);
+  c.fillText('send anything yet.', 42, 162);
+  outbox.forEach((item,i)=>{
+    const y = 205 + i*128;
+    c.fillStyle='rgba(10,48,34,0.9)'; roundRect(c,36,y,W-72,104,18); c.fill();
+    c.strokeStyle = item.state==='approved' ? '#1de9a7' : item.state==='held' ? '#ffb340' : '#2a7a5c';
+    c.lineWidth=3; roundRect(c,36,y,W-72,104,18); c.stroke();
+    c.fillStyle='#eafff4'; c.font='600 32px system-ui, sans-serif';
+    wrapText(c, item.label, 58, y+44, W-150, 38, 2);
+    if (item.state!=='pending'){
+      c.fillStyle = item.state==='approved' ? '#1de9a7' : '#ffb340';
+      c.font='700 30px system-ui, sans-serif';
+      c.fillText(item.state==='approved' ? 'APPROVED ✓' : 'ON HOLD', 58, y+88);
+    }
+  });
+  panelTex.needsUpdate = true;
+}
+drawPanel();
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 1.045),
+  new THREE.MeshBasicMaterial({ map:panelTex, transparent:true }));
+panelGroup.add(panel);
+
+function makeButton(text, colorCss, x, y, action, index){
+  const [bc, bx] = makeCanvas(256, 92);
+  bx.fillStyle = colorCss; roundRect(bx,4,4,248,84,22); bx.fill();
+  bx.fillStyle = '#06231a'; bx.font='800 40px system-ui, sans-serif';
+  bx.textAlign='center'; bx.textBaseline='middle';
+  bx.fillText(text, 128, 50);
+  const btn = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.108),
+    new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(bc), transparent:true }));
+  btn.position.set(x, y, 0.02);
+  btn.userData = { action, index };
+  panelGroup.add(btn); clickables.push(btn);
+  return btn;
+}
+outbox.forEach((item,i)=>{
+  const y = 0.155 - i*0.216;
+  makeButton('APPROVE', '#1de9a7', 0.30, y-0.055, 'approve', i);
+  makeButton('HOLD',    '#ffb340', 0.30, y+0.055, 'hold', i);
+});
+function setOutbox(index, state){
+  outbox[index].state = state;
+  drawPanel();
+  say(bubby, state==='approved'
+    ? 'Approved and logged. Nothing sent — demo gate, remember.'
+    : 'On hold. It stays in the outbox until you say go.', 3.4);
+}
+
+/* ---------- the ball (play catch) ---------- */
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 18),
+  new THREE.MeshStandardMaterial({ color:0xffa53c, emissive:0xff7a1a, emissiveIntensity:0.85, roughness:0.3 }));
+const ballHome = new THREE.Vector3(0.48, 1.18, -0.95);
+ball.position.copy(ballHome);
+scene.add(ball);
+const ballLight = new THREE.PointLight(0xff9a3c, 3, 2.5); scene.add(ballLight);
+ball.userData = { action:'ball' };
+clickables.push(ball);
+
+let ballState = 'idle'; // idle | held | flying | toAgent | agentHold | returning
+let ballVel = new THREE.Vector3();
+let heldBy = null, catchAgent = null, stateTimer = 0;
+const prevCtrlPos = new Map();
+const ctrlVel = new Map();
+
+function throwBallToAgent(agent){
+  catchAgent = agent;
+  const target = agent.group.position.clone(); target.y += 0.1;
+  const flight = 1.05;
+  ballVel.copy(target).sub(ball.position).divideScalar(flight);
+  ballVel.y += 0.5 * 3.6 * flight; // gravity compensation
+  ballState = 'flying';
+}
+function agentThrowsBack(agent){
+  const target = new THREE.Vector3(0, 1.35, -0.35);
+  const flight = 1.15;
+  ballVel.copy(target).sub(ball.position).divideScalar(flight);
+  ballVel.y += 0.5 * 3.6 * flight;
+  ballState = 'returning';
+  say(agent, 'Coming back to you — catch!', 2.2);
+}
+const CATCH_LINES = ['Got it! Nice throw.','Caught it. My turn.','Clean catch. Sending it back.','Right in the gloves.'];
+function updateBall(dt, t){
+  ballLight.position.copy(ball.position);
+  if (ballState === 'idle'){
+    ball.position.lerp(new THREE.Vector3(ballHome.x, ballHome.y + Math.sin(t*2)*0.035, ballHome.z), 0.08);
+  } else if (ballState === 'held' && heldBy){
+    const p = new THREE.Vector3();
+    heldBy.getWorldPosition(p);
+    const dir = new THREE.Vector3(0,0,-1).applyQuaternion(heldBy.getWorldQuaternion(new THREE.Quaternion()));
+    ball.position.copy(p).addScaledVector(dir, 0.18);
+  } else if (ballState === 'flying' || ballState === 'returning'){
+    ballVel.y -= 3.6 * dt;
+    ball.position.addScaledVector(ballVel, dt);
+    if (ball.position.y < 0.11){ ball.position.y = 0.11; ballVel.y *= -0.55; ballVel.x *= 0.8; ballVel.z *= 0.8; }
+    if (ballState === 'flying'){
+      // agent catch, or wall hit -> nearest agent catches
+      let nearest = null, nd = 1e9;
+      for (const a of agents){
+        const d = ball.position.distanceTo(a.group.position);
+        if (d < nd){ nd = d; nearest = a; }
+      }
+      if (nd < 0.5 || ball.position.z < -4.3){
+        catchAgent = nearest;
+        ballState = 'agentHold'; stateTimer = 1.0;
+        say(catchAgent, CATCH_LINES[Math.floor(Math.random()*CATCH_LINES.length)], 2.4);
+      }
+    } else if (ball.position.z > -0.75 && ball.position.distanceTo(new THREE.Vector3(0,1.35,-0.35)) < 0.55){
+      ballState = 'idle';
+      say(bubby, 'Nice catch. Throw it again whenever.', 2.6);
+    }
+    if (ball.position.length() > 12){ ballState='idle'; ball.position.copy(ballHome); }
+  } else if (ballState === 'agentHold' && catchAgent){
+    const hold = catchAgent.group.position.clone(); hold.y -= 0.05; hold.z += 0.42;
+    ball.position.lerp(hold, 0.25);
+    stateTimer -= dt;
+    if (stateTimer <= 0) agentThrowsBack(catchAgent);
+  }
+}
+
+/* ---------- interaction: controllers, hands (pinch = select), mouse/touch ---------- */
+const raycaster = new THREE.Raycaster();
+function handleSelect(origin, direction, source){
+  raycaster.set(origin, direction);
+  const hits = raycaster.intersectObjects(clickables, false);
+  if (!hits.length) return false;
+  const u = hits[0].object.userData;
+  if (u.action === 'crystal'){ tossTopic(); return true; }
+  if (u.action === 'approve'){ setOutbox(u.index, 'approved'); return true; }
+  if (u.action === 'hold'){ setOutbox(u.index, 'held'); return true; }
+  if (u.action === 'agent'){ say(u.agent, u.agent.line, 3.8); return true; }
+  if (u.action === 'ball'){
+    if (source && source.isController){
+      heldBy = source; ballState = 'held';
+      prevCtrlPos.set(source, new THREE.Vector3());
+      source.getWorldPosition(prevCtrlPos.get(source));
+    } else if (ballState === 'idle'){
+      throwBallToAgent(agents[Math.floor(Math.random()*agents.length)]);
+    }
+    return true;
+  }
+  return false;
+}
+
+const controllers = [];
+for (let i=0;i<2;i++){
+  const ctrl = renderer.xr.getController(i);
+  ctrl.isController = true;
+  const lineGeo = new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-5)]);
+  const line = new THREE.Line(lineGeo,
+    new THREE.LineBasicMaterial({ color:0x1de9a7, transparent:true, opacity:0.65 }));
+  ctrl.add(line);
+  const tipDot = new THREE.Mesh(new THREE.SphereGeometry(0.012,10,8),
+    new THREE.MeshBasicMaterial({ color:0x5fffc4 }));
+  ctrl.add(tipDot);
+  ctrl.addEventListener('selectstart', ()=>{
+    const origin = new THREE.Vector3(), dir = new THREE.Vector3(0,0,-1);
+    ctrl.getWorldPosition(origin);
+    dir.applyQuaternion(ctrl.getWorldQuaternion(new THREE.Quaternion()));
+    handleSelect(origin, dir, ctrl);
+  });
+  ctrl.addEventListener('selectend', ()=>{
+    if (ballState === 'held' && heldBy === ctrl){
+      ballVel.copy(ctrlVel.get(ctrl) || new THREE.Vector3()).multiplyScalar(1.35); // swing velocity -> throw
+      const dir = new THREE.Vector3(0,0,-1).applyQuaternion(ctrl.getWorldQuaternion(new THREE.Quaternion()));
+      if (ballVel.length() < 1.2) ballVel.copy(dir).multiplyScalar(3.2).y += 1.1;
+      ballVel.clampLength(0, 7);
+      heldBy = null; ballState = 'flying';
+    }
+  });
+  scene.add(ctrl);
+  controllers.push(ctrl);
+}
+
+// desktop / phone preview: drag to orbit, click to select
+let yaw = 0, pitch = 0, camDist = 0.6, dragging = false, dragMoved = 0, lastX = 0, lastY = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', e=>{ dragging = true; dragMoved = 0; lastX = e.clientX; lastY = e.clientY; });
+el.addEventListener('pointermove', e=>{
+  if (!dragging || renderer.xr.isPresenting) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  dragMoved += Math.abs(dx) + Math.abs(dy);
+  yaw   = THREE.MathUtils.clamp(yaw - dx*0.0035, -1.1, 1.1);
+  pitch = THREE.MathUtils.clamp(pitch - dy*0.003, -0.55, 0.55);
+  lastX = e.clientX; lastY = e.clientY;
+});
+el.addEventListener('pointerup', e=>{
+  dragging = false;
+  if (renderer.xr.isPresenting || dragMoved > 6) return;
+  const ndc = new THREE.Vector2((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  handleSelect(raycaster.ray.origin.clone(), raycaster.ray.direction.clone(), null);
+});
+el.addEventListener('wheel', e=>{
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY*0.002, -0.4, 2.6);
+}, { passive:true });
+
+/* ---------- enter XR: AR passthrough first, VR fallback ---------- */
+const overlay = document.getElementById('overlay');
+const statusEl = document.getElementById('status');
+async function enterXR(){
+  if (!navigator.xr){
+    statusEl.textContent = 'No WebXR in this browser — showing the 3D preview instead. On the Quest 3, open this page in Quest Browser.';
+    overlay.style.display = 'none';
+    return;
+  }
+  const opts = { optionalFeatures:['local-floor','bounded-floor','hand-tracking'] };
+  try {
+    const session = await navigator.xr.requestSession('immersive-ar', opts);
+    await renderer.xr.setSession(session);
+    overlay.style.display = 'none';
+    say(bubby, 'Welcome to the station, Samuel. Crystal, ball, outbox — your move.', 4.5);
+  } catch (arErr) {
+    try {
+      const session = await navigator.xr.requestSession('immersive-vr', opts);
+      await renderer.xr.setSession(session);
+      scene.background = new THREE.Color(0x02120c);
+      overlay.style.display = 'none';
+      say(bubby, 'VR mode — passthrough was not available, so the station brought its own room.', 4.5);
+    } catch (vrErr) {
+      statusEl.textContent = 'Could not start XR (' + vrErr.message + '). Showing the 3D preview instead.';
+      overlay.style.display = 'none';
+    }
+  }
+}
+document.getElementById('enterBtn').addEventListener('click', enterXR);
+document.getElementById('previewBtn').addEventListener('click', ()=>{ overlay.style.display='none'; });
+renderer.xr.addEventListener('sessionend', ()=>{
+  scene.background = null;
+  overlay.style.display = 'flex';
+  statusEl.textContent = 'Session ended. Tap Enter to jump back in.';
+});
+
+/* ---------- animation loop ---------- */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  const now = performance.now()/1000;
+
+  // scheduled pitches
+  for (let i=schedule.length-1;i>=0;i--){
+    if (now >= schedule[i].at){ const s = schedule.splice(i,1)[0]; s.fn(); }
+  }
+  // agents bob, wave, hide expired bubbles
+  for (const a of agents){
+    a.group.position.y = a.baseY + Math.sin(t*1.6 + a.phase)*0.07;
+    a.group.rotation.y = Math.sin(t*0.7 + a.phase)*0.14;
+    const waving = now < a.waveUntil;
+    a.arms[1].rotation.z = waving ? 2.4 + Math.sin(t*14)*0.5 : 0.7 + Math.sin(t*1.6+a.phase)*0.12;
+    a.arms[0].rotation.z = -0.7 - Math.sin(t*1.6+a.phase)*0.12;
+    a.tip.material.color.setHSL((t*0.25 + a.phase)%1, 0.9, 0.75);
+    if (a.bubble.spr.visible && now > a.bubbleUntil) a.bubble.spr.visible = false;
+  }
+  // crystal spin + pulse
+  crystal.rotation.y += dt * (1.2 + crystalPulse*9);
+  crystalCore.rotation.y -= dt * 2.2;
+  ring.rotation.z += dt * 0.8;
+  crystalGroup.position.y = 1.22 + Math.sin(t*1.8)*0.045;
+  const cs = 1 + crystalPulse*0.55 + Math.sin(t*3)*0.04;
+  crystalGroup.scale.set(cs,cs,cs);
+  crystalPulse = Math.max(0, crystalPulse - dt*1.4);
+  glowLight.intensity = 5 + Math.sin(t*3)*1.5 + crystalPulse*14;
+
+  // track controller velocity for throws
+  for (const ctrl of controllers){
+    if (!prevCtrlPos.has(ctrl)){ prevCtrlPos.set(ctrl, new THREE.Vector3()); ctrlVel.set(ctrl, new THREE.Vector3()); }
+    const p = new THREE.Vector3(); ctrl.getWorldPosition(p);
+    if (dt > 0){
+      const inst = p.clone().sub(prevCtrlPos.get(ctrl)).divideScalar(dt);
+      ctrlVel.get(ctrl).lerp(inst, 0.45);
+    }
+    prevCtrlPos.get(ctrl).copy(p);
+  }
+  updateBall(dt, t);
+
+  // desktop camera
+  if (!renderer.xr.isPresenting){
+    camera.position.set(Math.sin(yaw)*0.0, 1.6, camDist);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+  }
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
