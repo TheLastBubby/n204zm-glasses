@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N204ZM · Live ATC</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background:#05070c; color:#f2f5fa; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+         display:flex; flex-direction:column; padding:18px 20px 14px; overflow:hidden; }
+  header { display:flex; justify-content:space-between; align-items:baseline; flex:none; }
+  h1 { font-size:25px; font-weight:700; } h1 .tail { color:#6cb2ff; }
+  #pill { font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; background:#1a2340; color:#9fb3c8; }
+  #pill.on { background:#123524; color:#7ee2a8; } #pill.err { background:#3d1710; color:#ff9a8a; }
+  #now { flex:none; background:#101623; border:2px solid #22304a; border-radius:14px;
+         padding:14px 16px; margin:12px 0 10px; text-align:center; }
+  #nowname { font-size:26px; font-weight:750; }
+  #nowfreq { font-size:16px; color:#ffd76a; margin-top:2px; font-variant-numeric:tabular-nums; }
+  #nowstate { font-size:14px; color:#9fb3c8; margin-top:3px; }
+  .eq { display:none; justify-content:center; gap:4px; margin-top:8px; height:18px; align-items:flex-end; }
+  .eq.on { display:flex; }
+  .eq i { width:6px; background:#7ee2a8; border-radius:2px; animation:b 0.9s ease-in-out infinite; }
+  .eq i:nth-child(2){animation-delay:.15s}.eq i:nth-child(3){animation-delay:.3s}
+  .eq i:nth-child(4){animation-delay:.45s}.eq i:nth-child(5){animation-delay:.6s}
+  @keyframes b { 0%,100%{height:5px} 50%{height:18px} }
+  #list { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:none; padding:4px 2px; }
+  #list::-webkit-scrollbar { display:none; }
+  .group { font-size:13px; letter-spacing:2.5px; color:#7d90a8; margin:12px 2px 8px; font-weight:600; }
+  .group:first-child { margin-top:2px; }
+  .item { display:block; width:100%; text-align:left; background:#101623; color:#f2f5fa;
+          border:2px solid #22304a; border-radius:14px; padding:12px 16px; margin-bottom:8px; cursor:pointer; outline:none; }
+  .item .name { font-size:20px; font-weight:650; } .item .desc { font-size:13px; color:#9fb3c8; margin-top:1px; }
+  .item.focused { border-color:#6cb2ff; background:#16233c; box-shadow:0 0 0 2px #6cb2ff inset; }
+  .item.playing { border-color:#2fbf71; }
+  footer { flex:none; font-size:12px; color:#62748c; text-align:center; padding-top:8px; }
+</style>
+</head>
+<body>
+  <header><h1><span class="tail">N204ZM</span> · Live ATC</h1><div id="pill">STOPPED</div></header>
+  <div id="now">
+    <div id="nowname">Pick a feed</div>
+    <div id="nowfreq"></div>
+    <div id="nowstate">Audio plays through your phone / glasses · atc v1</div>
+    <div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div id="list"></div>
+  <footer>Feeds via LiveATC.net volunteers · delayed, advisory only — never for navigation</footer>
+<div style="position:fixed;right:10px;bottom:6px;z-index:9999;font:600 11px -apple-system,sans-serif;color:rgba(200,215,235,.55);pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)">SamuelSiebach · IG @Sam_will_do_it</div>
+<audio id="player" preload="none"></audio>
+<script>
+"use strict";
+const FEEDS = [
+  { group:"HOME — MONTEREY / SALINAS AREA", items:[
+    { name:"KMRY Del / Gnd / Twr", mount:"kmry_del_gnd_twr", freq:"Del 135.45 · Gnd 120.875 · Twr 118.4" },
+    { name:"KMRY NorCal App/Dep", mount:"kmry_app_dep", freq:"133.0 / 127.15" },
+    { name:"KMRY ATIS", mount:"kmry_atis", freq:"119.25" },
+  ]},
+  { group:"BAY AREA", items:[
+    { name:"KPAO Tower", mount:"kpao_twr", freq:"Palo Alto Tower" },
+    { name:"KSFO Tower", mount:"ksfo_twr", freq:"San Francisco Tower" },
+    { name:"KSFO Ground", mount:"ksfo_gnd", freq:"San Francisco Ground" },
+    { name:"KSJC Tower", mount:"ksjc_twr", freq:"San Jose Tower" },
+  ]},
+  { group:"CALIFORNIA", items:[
+    { name:"KSBA Tower", mount:"ksba_twr", freq:"Santa Barbara Tower" },
+    { name:"KFAT Tower", mount:"kfat_twr", freq:"Fresno Tower" },
+    { name:"KSMF Tower", mount:"ksmf_twr", freq:"Sacramento Intl Tower" },
+    { name:"KBUR Tower", mount:"kbur_twr", freq:"Burbank Tower" },
+    { name:"KLAX Tower", mount:"klax_twr", freq:"Los Angeles Tower" },
+    { name:"KLGB Tower", mount:"klgb_twr", freq:"Long Beach Tower" },
+    { name:"KSNA Tower", mount:"ksna_twr", freq:"John Wayne Tower" },
+    { name:"KPSP Tower", mount:"kpsp_twr", freq:"Palm Springs Tower" },
+  ]},
+];
+const $ = id => document.getElementById(id);
+const player = $("player");
+let current = null, focusIdx = 0;
+const flat = [];
+FEEDS.forEach(g => g.items.forEach(f => flat.push(f)));
+
+function buildList(){
+  let html = "", i = 0;
+  FEEDS.forEach(g => {
+    html += `<div class="group">${g.group}</div>`;
+    g.items.forEach(f => {
+      html += `<button class="item${i===focusIdx?" focused":""}${current===f?" playing":""}" data-i="${i}">
+        <div class="name">${current===f?"■ ":"▶ "}${f.name}</div><div class="desc">${f.freq}</div></button>`;
+      i++;
+    });
+  });
+  html += `<div class="group">NOTE</div>
+    <button class="item${i===focusIdx?" focused":""}" data-i="${i}">
+      <div class="name">KSNS Salinas — no feed</div>
+      <div class="desc">LiveATC has no Salinas receiver yet. KMRY is the closest coverage.</div></button>`;
+  $("list").innerHTML = html;
+  document.querySelectorAll(".item").forEach(el => el.addEventListener("click", () => {
+    focusIdx = +el.dataset.i; activate(); }));
+  const f = document.querySelector(".item.focused");
+  if (f) f.scrollIntoView({block:"nearest"});
+}
+function setState(txt, cls){
+  $("nowstate").textContent = txt;
+  $("pill").textContent = cls === "on" ? "LIVE" : cls === "err" ? "ERROR" : "STOPPED";
+  $("pill").className = cls || "";
+  $("eq").className = "eq" + (cls === "on" ? " on" : "");
+}
+function activate(){
+  const f = flat[focusIdx];
+  if (!f) return;
+  if (current === f) { stop(); return; }
+  current = f;
+  $("nowname").textContent = f.name;
+  $("nowfreq").textContent = f.freq;
+  setState("Connecting…", "");
+  player.src = "https://d.liveatc.net/" + f.mount + "?nocache=" + Date.now();
+  player.play().catch(() => setState("Tap again to allow audio playback", "err"));
+  buildList();
+}
+function stop(){
+  player.pause(); player.removeAttribute("src"); player.load();
+  current = null;
+  $("nowname").textContent = "Pick a feed"; $("nowfreq").textContent = "";
+  setState("Stopped", ""); buildList();
+}
+player.addEventListener("playing", () => setState("Live — delayed ~30-60s vs real radio", "on"));
+player.addEventListener("waiting", () => { if (current) setState("Buffering…", ""); });
+player.addEventListener("error", () => { if (current) setState("Feed unavailable — try another", "err"); });
+document.addEventListener("keydown", e => {
+  const max = flat.length; /* + note row */
+  if (e.key === "ArrowDown") { focusIdx = Math.min(max, focusIdx + 1); buildList(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { focusIdx = Math.max(0, focusIdx - 1); buildList(); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " ") { activate(); e.preventDefault(); }
+});
+buildList();
+</script>
+</body>
+</html>
